@@ -1,7 +1,7 @@
-# Intimal Fibrosis Computation Project
+#  Histological Segmentation Pipeline
 
 ## Introduction
-This project focuses on segmenting and calculating intima measurements in WSI images using three main scripts. The `train` script allows users to train a custom UNET model, while `evaluate` assesses model performance on test data. The core `inference` script processes WSI images by downloading `.svs` files based on a user-provided Folder ID, filters images containing **intima** and **artery** annotations, and crops regions of interest. It then applies the trained model to generate predictions and calculates key metrics like **Intimal Thickness** and **Stenosis Ratio** through computer vision operations.
+This project focuses on segmenting point annotated entities and calculating computational thickness and other pathological metrics WSI images using three main scripts. The `train` script allows users to train a custom UNET model, while `evaluate` assesses model performance on test data. The core `inference` script processes WSI images by downloading `.svs` files based on a user-provided Folder ID, filters images containing **intima** and **artery** annotations (specific to usecase), and crops regions of interest. It then applies the trained model to generate predictions and calculates key metrics like **Intimal Thickness** and **Stenosis Ratio** through computer vision operations.
 
 The last step is completely specific to this project and can be altered. For exmaple, if just segmentation is required to be the downstream task for this ML pipeline, one can make modifications to the code for removal of the thickness calculation part and just generate segmentation pipeline to generate predictions
 
@@ -76,4 +76,3 @@ python -m ipykernel install --user --name MestC  --display-name MestC
 - Assumptions:
     - The `train.py` assumes that the user is specifiying a path to the cropped images and respective ground truth masks. This assumption is done as the model can only perform correctly if the crops and masks are exactly aligned in resolution.
     - The `inference.py` assumes that the user is giving folder ID with point annotated WSI images with annotations name `Intima_test` and `arteries/arterioles`.
-
