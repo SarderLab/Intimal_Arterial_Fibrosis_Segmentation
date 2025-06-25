@@ -3,6 +3,8 @@
 ## Introduction
 This project focuses on segmenting and calculating intima measurements in WSI images using three main scripts. The `train` script allows users to train a custom UNET model, while `evaluate` assesses model performance on test data. The core `inference` script processes WSI images by downloading `.svs` files based on a user-provided Folder ID, filters images containing **intima** and **artery** annotations, and crops regions of interest. It then applies the trained model to generate predictions and calculates key metrics like **Intimal Thickness** and **Stenosis Ratio** through computer vision operations.
 
+The last step is completely specific to this project and can be altered. For exmaple, if just segmentation is required to be the downstream task for this ML pipeline, one can make modifications to the code for removal of the thickness calculation part and just generate segmentation pipeline to generate predictions
+
 ## Installation
 1. Clone the repository:
 ```bash
@@ -10,15 +12,20 @@ git clone https://github.com/SarderLab/Intimal_Arterial_Fibrosis_Segmentation
 cd Intimal_Arterial_Fibrosis_Segmentation
 ```
 
-2. Set up the environment in HPG:
+2. Set up the environment in HPG. (Optional) Change the name of the environment by first editing the `name` field in the `.yml` file:
 ```
 module load conda
-conda env create -f env.yaml
+conda env create -f environment.yaml
 ```
 
 3. Activate environment
 ```
-conda activate [env_name]
+conda activate MestC
+```
+
+4. Add kernel definition
+```
+python -m ipykernel install --user --name MestC  --display-name MestC
 ```
 
 ## Scripts
