@@ -230,7 +230,7 @@ def clear_dir(path, uid=None):
                     os.remove(file_path)
                 shutil.rmtree(file_path)
                 
-def create_dir(path):
+def create_dir(path: str):
     if not os.path.exists(path):
         os.makedirs(path, exist_ok=True)
 

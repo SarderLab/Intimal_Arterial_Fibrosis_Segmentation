@@ -1,0 +1,134 @@
+import os
+import csv
+import girder_client
+import argparse
+
+from shapely.geometry import Polygon
+from bin.get_csv import process_folder_annotations
+from bin.download_svs import download_svs_files
+from bin.artery_cropping import get_annotation_id, get_annotation_elements, process_point_annotation_elements, process_annotation_elements, find_closest_polygon_to_point, save_cropped_polygon_image
+from bin.utils import create_dir
+
+
+def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir: str, dataset_dir: str, point_annotation: str, polgon_annotations: list[str], margin: int, save_flag: bool):
+    box_coords = []
+    create_dir(os.path.join(dataset_dir, folder_name))
+
+    with open(csv_path, newline='') as csvfile:
+        reader = csv.DictReader(csvfile)
+        for idx, row in enumerate(reader):
+            item_name = row['Item Name'].strip()
+            item_id = row['Item ID'].strip()
+            print(f"Processing item {idx + 1}: {item_name} (ID: {item_id})")
+
+            svs_file_path = os.path.join(wsi_dir, folder_name, item_name)
+            if not os.path.exists(svs_file_path):
+                print(f"SVS file not found: {svs_file_path}")
+                continue
+
+            try:
+                annotation_id_point = get_annotation_id(gc, item_id, point_annotation)
+
+                polygons = []
+                polygon_found = False
+
+                for polygon_annot in polgon_annotations:
+                    try:
+                        annotation_id_polygon = get_annotation_id(gc, item_id, polygon_annot)
+                        elements_polygon = get_annotation_elements(gc, annotation_id_polygon)
+                        labels_polygon = process_annotation_elements(elements_polygon)
+
+                        polygons.extend([Polygon(poly) for polys in labels_polygon.values() for poly in polys if len(poly) >= 4])
+                        polygon_found = True
+                    except ValueError as e:
+                        print(f"Error processing {item_name}: {e}")
+                        continue
+
+                if not polygon_found:
+                    print(f"No artery annotation found for either name '{polgon_annotations[0]}' or '{polgon_annotations[1]}' for item {item_name}. Skipping...")
+                    continue
+                
+                if not polygons:
+                    print(f"No artery polygons found for item {item_name}. Skipping...")
+                    continue
+
+                point_elements = get_annotation_elements(gc, annotation_id_point)
+                points = process_point_annotation_elements(point_elements)
+
+                for point_index, point in enumerate(points):
+                    closest_polygon = find_closest_polygon_to_point(point, polygons)
+
+                    if closest_polygon:
+                        base_filename = f"{os.path.splitext(item_name)[0]}_point{point_index}"
+                        create_dir(os.path.join(dataset_dir, folder_name, 'images'))
+                        output_cropped_path = os.path.join(dataset_dir, folder_name, 'images', f"{base_filename}_cropped.png")
+
+                        xmin, ymin, x_max, ymax = save_cropped_polygon_image(svs_file_path, closest_polygon, output_cropped_path, save_flag, margin=margin)
+                        box_coords.append([item_name, point_index, xmin, ymin, x_max, ymax])
+                        print(f"{idx + 1}: Processing point at index {point_index} for item {item_name}...")
+                    else:
+                        print(f"No artery found close to the point at index {point_index} for item {item_name}.")
+
+            except ValueError as e:
+                print(f"Error processing {item_name}: {e}")
+
+    # Write box coordinates to CSV
+    print(f"Processed and cropped {len(box_coords)} images.")
+    output_csv_path = os.path.join("public", f'box_coordinates.csv')
+    with open(output_csv_path, mode='w', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerow(['Slide Name', 'Cropped Artery Index', 'Xmin', 'Ymin', 'Xmax', 'Ymax'])
+        writer.writerows(box_coords)
+    return output_csv_path, folder_name
+
+def main(args):
+    
+    for arg in vars(args):
+        print(f"{arg}: {getattr(args, arg)}")
+
+    if args.api_url and args.token:
+        gc = girder_client.GirderClient(apiUrl=str(args.api_url))
+        gc.setToken(str(args.token))
+    else:
+        raise ValueError("API URL and Token are required.")
+
+    FOLDER_ID = args.folder_id  # This should be the folder ID in Girder
+    WORKING_DIR = args.working_dir  # This should be the working directory for saving WSI and dataset
+    ARTERY_MARGIN = args.artery_margin  # This should be the margin around the artery for cropping
+    
+    # Ensure the working directory exists
+    point_annotation = args.point  # This should be the name of the point annotation
+    polgon_annotations = args.polygons  # This should be a list of names for the polygon annotations
+    annotation_reqs = [point_annotation] + polgon_annotations
+        
+    folder_name, csv_path = process_folder_annotations(gc, FOLDER_ID, annotation_reqs)
+
+    wsi_dir = os.path.join(WORKING_DIR, 'WSI')
+    create_dir(wsi_dir)
+    dataset_dir = os.path.join(WORKING_DIR, 'dataset')
+    create_dir(dataset_dir)
+
+    wsi_count = download_svs_files(gc, csv_path, folder_name, wsi_dir)
+    print(f"Downloaded {wsi_count} WSI files.")
+
+    output_csv_path, folder_name = process_csv_and_generate_crops(gc, csv_path, folder_name, wsi_dir, dataset_dir, point_annotation, polgon_annotations, ARTERY_MARGIN, args.save_flag)
+    print(f"Box coordinates saved to {output_csv_path}")
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Process WSI files and generate cropped artery images.")
+    parser.add_argument('--api_url', type=str, default="https://athena.rc.ufl.edu/api/v1/", help="Girder API URL")
+    parser.add_argument('--token', type=str, help="Girder API Token", default="EXQLa2Ts6qa6swhKBu5mzTPLeCtyNlN5oijxiGCY46RitGp0IiTEIpQhaeXW5Ydn")
+    parser.add_argument('--folder_id', type=str, help="Folder ID in Girder", required=True) 
+    parser.add_argument('--working_dir', type=str, default="/orange/pinaki.sarder/anish.tatke/INTIMA/Anish/", help="Working directory for saving WSI and dataset Please specifiy the full path")
+    parser.add_argument('--artery_margin', type=int, default=30, help="Margin around the artery for cropping")
+    parser.add_argument('--point', type=str, required=True, help="Name of the point annotation")
+    parser.add_argument('--polygons', type=str, nargs='+', required=True, help="Names of the polygon annotations for arteries")
+    parser.add_argument('--save_flag', type=bool, default=True, help="Flag to save cropped images")
+
+    args = parser.parse_args()
+    main(args)
+
+# srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --time=2:00:00 --pty bash -i
+# python generate_crops.py --folder_id 685d7d90ee65a10c5a040c65 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Anish/ --point Intima_test --polygons arteries/arterioles --artery_margin 30 --save_flag True
+# Anish: 685d7d90ee65a10c5a040c65
+# Lylybell: 685daa87ee65a10c5a310605

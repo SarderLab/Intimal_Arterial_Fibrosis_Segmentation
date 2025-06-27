@@ -3,7 +3,7 @@ import csv
 import girder_client
 
 # Function to download SVS files from given CSV file
-def download_svs_files(csv_path, folder_name, wsi_dir, gc):
+def download_svs_files(gc, csv_path: str, folder_name: str, wsi_dir: str):
     wsi_dir_path = os.path.join(wsi_dir, folder_name)
     os.makedirs(wsi_dir_path, exist_ok=True)
     

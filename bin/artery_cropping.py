@@ -40,31 +40,31 @@ def process_annotation_elements(elements):
     return labels
 
 # Function to get the artery polygons
-def find_closest_artery_to_point(point, artery_polygons):
-    closest_artery = None
+def find_closest_polygon_to_point(point, polygons):
+    closest_polygon = None
     min_distance = float('inf')
     
-    for artery_poly in artery_polygons:
-        artery_polygon = Polygon(artery_poly)
+    for poly in polygons:
+        polygon = Polygon(poly)
         
-        if artery_polygon.contains(point):
-            return artery_poly
+        if polygon.contains(point):
+            return poly
         
-        distance = point.distance(artery_polygon)
+        distance = point.distance(polygon)
         if distance < min_distance:
             min_distance = distance
-            closest_artery = artery_poly
+            closest_polygon = poly
             
-    return closest_artery
+    return closest_polygon
 
 # Function to save the cropped artery image
-def save_cropped_artery_image(svs_file_path, artery_poly, output_cropped_path, save_flag, margin=10):
-    artery_polygon = Polygon(artery_poly)
+def save_cropped_polygon_image(svs_file_path, poly, output_cropped_path, save_flag, margin=10):
+    polygon = Polygon(poly)
 
     slide = tiffslide.TiffSlide(svs_file_path)
     slide_dims = slide.level_dimensions[0]
 
-    x_min, y_min, x_max, y_max = artery_polygon.bounds
+    x_min, y_min, x_max, y_max = polygon.bounds
 
     x_min = max(0, int(x_min) - margin)
     y_min = max(0, int(y_min) - margin)

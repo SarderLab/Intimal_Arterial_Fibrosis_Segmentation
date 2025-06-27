@@ -28,7 +28,25 @@ conda activate MestC
 python -m ipykernel install --user --name MestC  --display-name MestC
 ```
 
+## Getting Tokens and Access
+For accessing the WSI images on [Athena](https://athena.rc.ufl.edu/#), one needs to the [Web-API](https://athena.rc.ufl.edu/api/v1) and perform 2 crucial operations.
+
+- Access the `POST: /api_key`: Give a appropriate name and `tokenDuration` of 365. Copy the API_Key in the response.
+- Access the `POST: /api_key/token`: Give the API_Key created above and give `duration` as 365. Copy this token and use in your code
+
 ## Scripts
+
+NOTE: If any of these scripts take longer to process, run this command for GPU access in the terminal:
+```
+srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --time=2:00:00 --pty bash -i
+```
+
+- `-generate_crops.py`: This script is specifically designed to generate the crops from a given list of WSI images contained in a folder on Athena. You need to specify a few like [API_url](https://athena.rc.ufl.edu/api/v1/) and token as generated above. You also need to specify a folder ID where you annotated WSI images are saved as well as a working directory to save your cropped images in. Running this script generates the cropped images of all specifed polygons **nearest** to the specified point annotation.
+
+```
+python generate_crops.py --folder_id [Athena folder_id] --working_dir [path in orange/blue] --point [name of point annotation] --polygon [name of polygon annotation] --artery_maegin [margin for cropping]
+```
+
 - `train.py`: This script is the training script that the user can use to train over a certain user specified images and ground truth masks. The script assumes that the user specifies cropped PNG images and equivalent ground truth masks which are aligned to the intima in the image. This the crucial for the model to perform accordingly and avoid incorrect segmentation. The training script requires the user to specify many arguments which are given below as follows
     - `--epochs`: Number of epochs to run the model
     - `--folds`: Number of folds to generate over the dataset. This training script splits the training data into specified number of folds. of training and validation groups.
