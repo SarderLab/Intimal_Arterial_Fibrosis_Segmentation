@@ -4,6 +4,17 @@ import girder_client
 
 # Function to download SVS files from given CSV file
 def download_svs_files(gc, csv_path: str, folder_name: str, wsi_dir: str):
+    """
+    Download SVS files based on the provided CSV file.
+    Parameters:
+    - gc: Girder client instance
+    - csv_path: Path to the CSV file containing item names and IDs
+    - folder_name: Name of the folder to create for storing SVS files
+    - wsi_dir: Directory where the SVS files will be stored
+    Returns:
+    - count: Number of SVS files downloaded
+    """
+    
     wsi_dir_path = os.path.join(wsi_dir, folder_name)
     os.makedirs(wsi_dir_path, exist_ok=True)
     
@@ -41,4 +52,26 @@ def download_svs_files(gc, csv_path: str, folder_name: str, wsi_dir: str):
                 print(f"HTTP error occurred while processing item {item_id}: {e}")
             except Exception as e:
                 print(f"Error occurred while processing item {item_id}: {e}")
-    return count
+    return count, wsi_dir_path
+
+# Function to delete the downloaded SVS files
+def delete_svs_files(wsi_dir: str):
+    """
+    Delete all downloaded SVS files in the specified directory.
+
+    Parameters:
+    - wsi_dir: Path to the directory containing the downloaded SVS files
+    """
+    for root, dirs, files in os.walk(wsi_dir):
+        for file in files:
+            if file.endswith(('.svs', '.tiff')):
+                file_path = os.path.join(root, file)
+                os.remove(file_path)
+                print(f"Deleted SVS file: {file_path}")
+
+    # Delete the directory if it is empty
+    if not os.listdir(wsi_dir):
+        os.rmdir(wsi_dir)
+        print(f"Deleted empty directory: {wsi_dir}")
+    else:
+        print(f"Directory {wsi_dir} is not empty, not deleted.")

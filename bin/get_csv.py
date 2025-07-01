@@ -3,7 +3,19 @@ import pandas as pd
 
 from bin.utils import create_dir
 
+# Function to check if an item has the required annotations
 def check_annotation(gc, item_id: str, item_name: str, annotation_reqs: list[str]):
+    """
+    Check if the item has the required annotations.
+    Parameters:
+    - gc: Girder client instance
+    - item_id: ID of the item to check
+    - item_name: Name of the item
+    - annotation_reqs: List of required annotation names
+    Returns:
+    - bool: True if all required annotations are present, False otherwise
+    """
+    
     annotations_url = 'annotation'
     
     try:
@@ -18,7 +30,19 @@ def check_annotation(gc, item_id: str, item_name: str, annotation_reqs: list[str
     except Exception as e:
         print(f'Error retrieving annotations for item {item_id}: {e}')
 
+# Function to process folder annotations and return a DataFrame of items with required annotations
 def process_folder_annotations(gc, folder_id: str, annotation_reqs: list[str]):
+    """
+    Process the annotations in a folder and return a DataFrame of items with required annotations.
+    Parameters:
+    - gc: Girder client instance
+    - folder_id: ID of the folder to process
+    - annotation_reqs: List of required annotation names
+    Returns:
+    - folder_name: Name of the folder
+    - folder_path: Path to the CSV file containing items with required annotations
+    """
+
     try:
         files = list(gc.listItem(folder_id))
         folder_name = gc.getFolder(folder_id)['name']

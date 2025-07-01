@@ -2,6 +2,7 @@ import numpy as np
 import cv2
 import tiffslide
 from shapely.geometry import Point, Polygon
+from PIL import Image, ImageDraw
 
 # Function to get the annotation ID
 def get_annotation_id(gc, item_id, annotation_name):
@@ -58,7 +59,7 @@ def find_closest_polygon_to_point(point, polygons):
     return closest_polygon
 
 # Function to save the cropped artery image
-def save_cropped_polygon_image(svs_file_path, poly, output_cropped_path, save_flag, margin=10):
+def save_cropped_polygon_image(svs_file_path, poly, output_cropped_path, margin=10, save_flag=True):
     polygon = Polygon(poly)
 
     slide = tiffslide.TiffSlide(svs_file_path)
@@ -77,5 +78,41 @@ def save_cropped_polygon_image(svs_file_path, poly, output_cropped_path, save_fl
         cv2.imwrite(output_cropped_path, cv2.cvtColor(region_np, cv2.COLOR_RGB2BGR))
     return x_min, y_min, x_max, y_max
 
+def save_cropped_polygon_image_and_mask(
+    svs_file_path, poly, output_cropped_path, output_mask_path, margin=10, save_flag=True
+):
+    """
+    Save both the cropped image and aligned binary mask from WSI using tiffslide and shapely.
+    """
+    polygon = Polygon(poly)
+    slide = tiffslide.TiffSlide(svs_file_path)
+    slide_dims = slide.level_dimensions[0]  # Full res
 
+    # Get polygon bounds and apply margin
+    x_min, y_min, x_max, y_max = polygon.bounds
+    x_min = max(0, int(x_min) - margin)
+    y_min = max(0, int(y_min) - margin)
+    x_max = min(slide_dims[0], int(x_max) + margin)
+    y_max = min(slide_dims[1], int(y_max) + margin)
 
+    width = x_max - x_min
+    height = y_max - y_min
+
+    # Crop the image using read_region
+    region = slide.read_region((x_min, y_min), 0, (width, height)).convert("RGB")
+    region_np = np.array(region)
+
+    # Generate aligned binary mask
+    mask_img = Image.new("L", (width, height), 0)
+    draw = ImageDraw.Draw(mask_img)
+    adjusted_coords = [(x - x_min, y - y_min) for x, y in polygon.exterior.coords]
+    draw.polygon(adjusted_coords, outline=1, fill=1)
+    mask_np = np.array(mask_img)
+
+    if save_flag:
+        # Save RGB crop
+        cv2.imwrite(output_cropped_path, cv2.cvtColor(region_np, cv2.COLOR_RGB2BGR))
+        # Save mask
+        Image.fromarray((mask_np * 255).astype(np.uint8)).save(output_mask_path)
+
+    return x_min, y_min, x_max, y_max
