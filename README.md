@@ -16,12 +16,16 @@ cd Intimal_Arterial_Fibrosis_Segmentation
 ```
 module load conda
 conda env create -f environment.yaml
+
+# If you aleardy have environment setup but need to update with most nwe yml file
+conda env update --file environment.yml
 ```
 
 3. Activate environment
 ```
 conda activate MestC
 ```
+
 
 4. Add kernel definition
 ```
