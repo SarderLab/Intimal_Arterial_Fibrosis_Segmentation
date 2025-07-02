@@ -17,7 +17,7 @@ cd Intimal_Arterial_Fibrosis_Segmentation
 module load conda
 conda env create -f environment.yaml
 
-# If you aleardy have environment setup but need to update with most nwe yml file
+# If you aleardy have environment setup but need to update with most new yml file
 conda env update --file environment.yml
 ```
 
@@ -45,29 +45,54 @@ NOTE: If any of these scripts take longer to process, run this command for GPU a
 srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --time=2:00:00 --pty bash -i
 ```
 
-- `-generate_crops.py`: This script is specifically designed to generate the crops from a given list of WSI images contained in a folder on Athena. You need to specify a few like [API_url](https://athena.rc.ufl.edu/api/v1/) and token as generated above. You also need to specify a folder ID where you annotated WSI images are saved as well as a working directory to save your cropped images in. Running this script generates the cropped images of all specifed polygons **nearest** to the specified point annotation.
+- `-generate_crops.py`: This script is specifically designed to generate the crops from a given list of WSI images contained in a folder on Athena. Running this script generates the cropped images of all specifed polygons **nearest** to the specified point annotation. The script accepts the following arguments:
 
-```
-python generate_crops.py --folder_id [Athena folder_id] --working_dir [path in orange/blue] --point [name of point annotation] --polygon [name of polygon annotation] --artery_maegin [margin for cropping]
-```
+    - `--folder_id`: The unique identifier for the folder on Athena containing the annotated WSI images.
+    - `--working_dir`: Path to the local directory where cropped images and masks will be saved.
+    - `--point`: Name of the point annotation to use for locating regions of interest (e.g., "Intima_test").
+    - `--polygon`: Name of the polygon annotation to use for cropping (e.g., "arteries/arterioles").
+    - `--artery_margin`: Margin (in pixels) to include around the polygon annotation when cropping.
+    - `--api_url`: The API endpoint URL for Athena's Girder Client (e.g., `https://athena.rc.ufl.edu/api/v1/`).
+    - `--token`: User's private authentication token for accessing the Athena API.
 
-- `train.py`: This script is the training script that the user can use to train over a certain user specified images and ground truth masks. The script assumes that the user specifies cropped PNG images and equivalent ground truth masks which are aligned to the intima in the image. This the crucial for the model to perform accordingly and avoid incorrect segmentation. The training script requires the user to specify many arguments which are given below as follows
-    - `--epochs`: Number of epochs to run the model
-    - `--folds`: Number of folds to generate over the dataset. This training script splits the training data into specified number of folds. of training and validation groups.
-    - `--batch_size`: The batch size to use when training.
-    - `--lr`: The initial learning rate for model to use when updating weights. The fold models use a scheduler over this learning rate, but the main model over the complete data keeps the same learning rate all over.
-    - `--seed`: The user can specify a seed for dataset spliting and random generation. This helps in reproducing results for research purposes.
-    - `--split`: Specifies a fraction/floating point used to split the data between training and testing. The default value is given as **0.15**.
+    These flags allow you to specify the source data, annotation types, cropping parameters, and authentication details required to generate the desired image crops.
 
-    The script is run in the following given steps. This is given for understanding the flow of learning.
+    ```
+    python generate_crops.py --folder_id [Athena folder_id] --working_dir [path in orange/blue] --point [name of point annotation] --polygon [name of polygon annotation] --artery_maegin [margin for cropping]
+    ```
 
-    1. The script starts with setting the seed, preparing the device, creating directories if not existing, etc which are initial necessary opeartions required for the script to run.
-    2. This is followed by the `create_dataset` function which splits the data in the specified path according to the given `--split` and stores the splits into the `./dataset` folder.
-    3. The script then initializes a `torch` Dataset from the training split. Subsequently, `--folds` are generated from the Dataset and according `torch` DataLoaders are initialized. The script uses the `nn.BCELoss` for comparing the model to the ground truth and 0.5 thresholding method for generating predictions.
-    4. The algorithm requires (`--folds` + 1) UNET models to be intialized. `--folds` models are used over the respective number of splits. The one extra model is trained over the entire data.
-    5. This model is saved at every point the best average metrics of `--folds` models are observed over `--epochs` number of epochs. All these models are saved in `./checpoints` directory under a folder named by the UNETWithAttention followed by a unique identifier for the model.
-    6. The average metrics over the fold models and the metrics of the main model are all logged and plotted over complete training process. These images are saved in a directory called `./files`.
-    7. Lastly, we require only the best models for each metrics used while training. Thus we run the `keep_best_models` function to only retain the best model for each metric.
+    - `dataset_creator.py`: This script is designed to facilitate the creation of datasets by organizing cropped images and their corresponding ground truth masks into a structured format suitable for training and evaluation. It helps automate the process of pairing images with masks, splitting data into training and validation sets, and ensuring consistency in dataset preparation. The script accepts the following arguments:
+        - `--name`: Name of the dataset to be created.
+        - `--path`: Path to the directory containing the cropped images and masks. The cropped images must be in the folder called `images` and masks should be in the folder called `masks`.
+        - `--splits`: Space-separated split sizes for train/val/test (e.g., "0.7 0.15 0.15").
+
+        These arguments allow you to specify the dataset name, source directory, desired split ratios, and an optional seed for consistent results.
+
+    ```
+    python dataset_creator.py --name [dataset_name] --path [path_to_files] --splits [space seperated split sizes]
+    ```
+
+- `train.py`: This script is used to train the segmentation model using user-specified cropped PNG images and their corresponding ground truth masks. The images and masks must be spatially aligned for correct training. The script accepts the following arguments:
+
+    - `--dataset_path`: Path to the dataset files which contain the folders named after their split type. Eg: train, valid, test
+    - `--epochs`: Number of training epochs.
+    - `--batch_size`: Batch size for training.
+    - `--lr`: Initial learning rate for the optimizer.
+    - `--training_type`: Traing in normal setup or K-Fold setup
+    - `--folds`: Number of cross-validation folds to use.
+    - `--seed`: Random seed for reproducibility.
+
+    **Training Flow:**
+    1. Sets the random seed, prepares the device (CPU/GPU), and creates necessary directories.
+    2. Loads images and masks from the specified directories. The scripts expect the dataset to be split before hand
+    3. Initializes PyTorch Datasets and DataLoaders for both splits.
+    4. Sets up the UNET model (with optional attention), optimizer, loss function (`nn.BCELoss`), and learning rate scheduler if specified.
+    5. Performs k-fold cross-validation training if `--folds` > 1 or if folds are specified.
+    6. Saves model checkpoints and logs metrics (loss, accuracy, etc.) to the specified `--save_dir` using the `--model_uid` for identification.
+    7. Optionally applies early stopping if enabled.
+    8. Retains only the best-performing model(s) based on validation metrics.
+
+This modular setup allows for flexible experimentation with different datasets, model configurations, and training strategies.
 
 - `evaluate.py`: The evaluation script goes hand in hand with the training script. The evaluation script uses the test set split formulated in the training script to generate evaluations. The results of the evaluation are logged when the script is run, but users can also view the results stored in csv format in the `./results/` directory. The csv file helps use see the performance of the model on each image from the test set. Like the training, the evaluate script does not require many arguments to be specified. 
     - `--seed`: The user can specify a seed for dataset spliting and random generation. This helps in reproducing results for research purposes.

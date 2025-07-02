@@ -74,7 +74,27 @@ def load_metrics(model, epoch, val=None, dirt='checkpoints/'):
     checkpoint = torch.load(file_path)
     metrics = checkpoint['metrics']
     return metrics
-    
+
+def plot_singlemodel_performance(main_losses, main_accs, main_adcs, plot_name, files_path):
+    # Plot main model metrics
+    fig, ax = plt.subplots(3, 1, figsize=(15, 5))
+    ax[0].plot(main_losses, label='Loss')
+    ax[0].set_title('Main Model Loss')
+    ax[0].set_xlabel('Epoch')
+    ax[0].set_ylabel('Loss')
+    ax[0].legend()
+    ax[1].plot(main_accs, label='Accuracy')
+    ax[1].set_title('Main Model Accuracy')
+    ax[1].set_xlabel('Epoch')
+    ax[1].set_ylabel('Accuracy')
+    ax[1].legend()
+    ax[2].plot(main_adcs, label='Average Dice Score[ADC]')
+    ax[2].set_title('Main Model ADC')
+    ax[2].set_xlabel('Epoch')
+    ax[2].set_ylabel('ADC')
+    ax[2].legend()
+    plt.savefig(os.path.join(files_path, f"{plot_name}"))
+
 def plot_performance(td, vd, file_path, file_name):
     if not td.keys() == vd.keys():
         raise KeyError(f"Keys Mismatch")
@@ -262,3 +282,9 @@ def reset_weights(m):
 def clear_variables(*args):
     for arg in args:
         del arg
+
+def print_args(args):
+    print("Arguments:")
+    for arg in vars(args):
+        print(f"{arg}: {getattr(args, arg)}")
+    print("\n")

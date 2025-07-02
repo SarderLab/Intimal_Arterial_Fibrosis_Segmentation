@@ -2,6 +2,7 @@ import os
 import csv
 import girder_client
 import argparse
+import bin.utils as utils
 
 from shapely.geometry import Polygon
 from bin.get_csv import process_folder_annotations
@@ -82,7 +83,6 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
                         create_dir(os.path.join(dataset_dir, folder_name, 'masks'))
                         output_mask_path = os.path.join(dataset_dir, folder_name, 'masks', f"{base_filename}_mask.png")
 
-                        # xmin, ymin, x_max, ymax = save_cropped_polygon_image(svs_file_path, closest_polygon, output_cropped_path, save_flag, margin=margin)
                         xmin, ymin, x_max, ymax = save_cropped_polygon_image_and_mask(svs_file_path, closest_polygon, output_cropped_path, output_mask_path, margin=margin, save_flag=save_flag)
                         box_coords.append([item_name, point_index, xmin, ymin, x_max, ymax])
                         print(f"{idx + 1}: Processing point at index {point_index} for item {item_name}...")
@@ -102,9 +102,8 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
     return output_csv_path, folder_name
 
 def main(args):
-    
-    for arg in vars(args):
-        print(f"{arg}: {getattr(args, arg)}")
+
+    utils.print_args(args)
 
     if args.api_url and args.token:
         gc = girder_client.GirderClient(apiUrl=str(args.api_url))
@@ -135,7 +134,7 @@ def main(args):
     print(f"Box coordinates saved to {output_csv_path}")
 
     # Clean up downloaded SVS files
-    delete_svs_files(wsi_dir)
+    delete_svs_files(wsi_dir_path)
 
 
 if __name__ == "__main__":
