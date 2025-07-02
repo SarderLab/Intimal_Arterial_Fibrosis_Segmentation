@@ -2,15 +2,33 @@ import os
 import csv
 import girder_client
 import argparse
+import bin.utils as utils
 
 from shapely.geometry import Polygon
 from bin.get_csv import process_folder_annotations
-from bin.download_svs import download_svs_files
-from bin.artery_cropping import get_annotation_id, get_annotation_elements, process_point_annotation_elements, process_annotation_elements, find_closest_polygon_to_point, save_cropped_polygon_image
+from bin.download_svs import download_svs_files, delete_svs_files
+from bin.artery_cropping import get_annotation_id, get_annotation_elements, process_point_annotation_elements, process_annotation_elements, find_closest_polygon_to_point, save_cropped_polygon_image, save_cropped_polygon_image_and_mask
 from bin.utils import create_dir
 
 
 def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir: str, dataset_dir: str, point_annotation: str, polgon_annotations: list[str], margin: int, save_flag: bool):
+    """
+    Process the CSV file and generate cropped artery images.
+    Parameters:
+    - gc: Girder client instance
+    - csv_path: Path to the CSV file containing item names and IDs
+    - folder_name: Name of the folder to create for storing cropped images
+    - wsi_dir: Directory where the SVS files are stored
+    - dataset_dir: Directory where the cropped images will be saved
+    - point_annotation: Name of the point annotation
+    - polgon_annotations: List of names for the polygon annotations for arteries
+    - margin: Margin around the artery for cropping
+    - save_flag: Flag to save cropped images
+    Returns:
+    - output_csv_path: Path to the CSV file containing box coordinates
+    - folder_name: Name of the folder where cropped images are saved
+    """
+
     box_coords = []
     create_dir(os.path.join(dataset_dir, folder_name))
 
@@ -62,8 +80,10 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
                         base_filename = f"{os.path.splitext(item_name)[0]}_point{point_index}"
                         create_dir(os.path.join(dataset_dir, folder_name, 'images'))
                         output_cropped_path = os.path.join(dataset_dir, folder_name, 'images', f"{base_filename}_cropped.png")
+                        create_dir(os.path.join(dataset_dir, folder_name, 'masks'))
+                        output_mask_path = os.path.join(dataset_dir, folder_name, 'masks', f"{base_filename}_mask.png")
 
-                        xmin, ymin, x_max, ymax = save_cropped_polygon_image(svs_file_path, closest_polygon, output_cropped_path, save_flag, margin=margin)
+                        xmin, ymin, x_max, ymax = save_cropped_polygon_image_and_mask(svs_file_path, closest_polygon, output_cropped_path, output_mask_path, margin=margin, save_flag=save_flag)
                         box_coords.append([item_name, point_index, xmin, ymin, x_max, ymax])
                         print(f"{idx + 1}: Processing point at index {point_index} for item {item_name}...")
                     else:
@@ -82,9 +102,8 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
     return output_csv_path, folder_name
 
 def main(args):
-    
-    for arg in vars(args):
-        print(f"{arg}: {getattr(args, arg)}")
+
+    utils.print_args(args)
 
     if args.api_url and args.token:
         gc = girder_client.GirderClient(apiUrl=str(args.api_url))
@@ -108,11 +127,15 @@ def main(args):
     dataset_dir = os.path.join(WORKING_DIR, 'dataset')
     create_dir(dataset_dir)
 
-    wsi_count = download_svs_files(gc, csv_path, folder_name, wsi_dir)
+    wsi_count, wsi_dir_path = download_svs_files(gc, csv_path, folder_name, wsi_dir)
     print(f"Downloaded {wsi_count} WSI files.")
 
     output_csv_path, folder_name = process_csv_and_generate_crops(gc, csv_path, folder_name, wsi_dir, dataset_dir, point_annotation, polgon_annotations, ARTERY_MARGIN, args.save_flag)
     print(f"Box coordinates saved to {output_csv_path}")
+
+    # Clean up downloaded SVS files
+    delete_svs_files(wsi_dir_path)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Process WSI files and generate cropped artery images.")
@@ -129,6 +152,11 @@ if __name__ == "__main__":
     main(args)
 
 # srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --time=2:00:00 --pty bash -i
-# python generate_crops.py --folder_id 685d7d90ee65a10c5a040c65 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Anish/ --point Intima_test --polygons arteries/arterioles --artery_margin 30 --save_flag True
-# Anish: 685d7d90ee65a10c5a040c65
-# Lylybell: 685daa87ee65a10c5a310605
+
+# Anish: python generate_crops.py --folder_id 685d7d90ee65a10c5a040c65 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Anish/ --point Intima_test --polygons arteries/arterioles --artery_margin 30 --save_flag True
+
+# Lylybell: python generate_crops.py --folder_id 685daa87ee65a10c5a310605 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Lylybell/ --point FSGS_point --polygons FSGS --artery_margin 30 --save_flag True
+
+# Connie: python generate_crops.py --folder_id 685d7d90ee65a10c5a040c65 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Connie/ --point Intima_test --polygons arteries/arterioles --artery_margin 30 --save_flag True
+
+# Angitha: python generate_crops.py --folder_id 685d7d90ee65a10c5a040c65 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Angitha/ --point Intima_test --polygons arteries/arterioles --artery_margin 30 --save_flag True

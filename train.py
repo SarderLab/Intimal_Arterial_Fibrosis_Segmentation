@@ -7,23 +7,73 @@ import torch.nn as nn
 import torch.nn.functional as F
 import warnings
 import argparse
+import pandas as pd
+import bin.utils as utils
 
 from bin.utils import create_dir, get_metrics, save_checkpoint, plot_performance, keep_best_models
 from bin.trainer import train, validate
 from bin.create_dataset import create_dataset
 from resources.Models import UNETWithAttention
-from resources.Dataset import IntimaDataset
+from resources.Dataset import SegDataset, SegTrainDataset
 from torch.utils.data import DataLoader, SubsetRandomSampler
 from sklearn.model_selection import KFold
 from tqdm import tqdm
 
+def normal_training(train_dataset, valid_dataset, NUM_EPOCHS, BATCH_SIZE, LEARNING_RATE, device, loss_fn, method, checkpoint_path):
+    train_loader = DataLoader(train_dataset, BATCH_SIZE, shuffle=True, num_workers = 2)
+    valid_loader = DataLoader(valid_dataset, BATCH_SIZE // 2, shuffle=False)
+    print(f"Number of batches in training set: {len(train_loader)}")
+    print(f"Number of batches in validation set: {len(valid_loader)}")
 
-def main(device, dataset_path, checkpoint_path, files_path, thresholding_method , BATCH_SIZE, K_FOLDS, LEARNING_RATE, NUM_EPOCHS):
-    # Data set initialization
-    dataset = IntimaDataset(os.path.join(dataset_path, 'train'))
-    print(f"Train Dataset Size: {len(dataset)}")
+    torch.cuda.empty_cache()
+    model = UNETWithAttention(1).to(device)
+    optim = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optim, 'min')
 
-    # K=5 Fold Cross Validation
+    file_name = f"model_{model._get_name()}{model.uid}_"
+    print(file_name)
+
+    best_val_acc = 0.0
+    best_val_loss = float('inf')
+    best_val_adc = 0.0
+
+    train_d = {'loss': [], 'acc': [], 'adc': []}
+    val_d = {'loss': [], 'acc': [], 'adc': []}
+
+    for epoch in range(NUM_EPOCHS):
+        train_loss, train_acc, train_adc = train(epoch, model, train_loader, loss_fn, optim, method)
+        train_d['loss'].append(train_loss)
+        train_d['acc'].append(train_acc)
+        train_d['adc'].append(train_adc)
+        val_loss, val_acc, val_adc = validate(epoch, model, valid_loader, loss_fn, optim, method)
+        val_d['loss'].append(val_loss)
+        val_d['acc'].append(val_acc)
+        val_d['adc'].append(val_adc)
+        
+        scheduler.step(val_loss)
+        
+        if val_acc > best_val_acc:
+            best_val_acc = val_acc
+            metrics = utils.get_metrics(train_loss, train_acc, val_loss, val_acc)
+            utils.save_checkpoint(epoch, model, optim, 'accuracy', metrics, checkpoint_path)
+            
+        elif val_loss < best_val_loss:
+            best_val_loss = val_loss
+            metrics = utils.get_metrics(train_loss, train_acc, val_loss, val_acc)
+            utils.save_checkpoint(epoch, model, optim, 'loss', metrics, checkpoint_path)
+        
+        elif val_adc > best_val_adc:
+            best_val_adc = val_adc
+            metrics = utils.get_metrics(train_loss, train_acc, val_loss, val_acc)
+            utils.save_checkpoint(epoch, model, optim, 'adc', metrics, checkpoint_path)
+
+    utils.plot_performance(train_d, val_d, f"{file_name}_{NUM_EPOCHS}")
+
+def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, device, loss_fn, method, checkpoint_path):
+    """
+    This function is a placeholder for K-Fold training logic.
+    It is not implemented in this script but can be used to implement K-Fold training.
+    """
     kfold = KFold(n_splits=K_FOLDS, shuffle=True)
     fold_ids = list(kfold.split(dataset))
 
@@ -35,14 +85,7 @@ def main(device, dataset_path, checkpoint_path, files_path, thresholding_method 
     train_results = {'loss': [], 'acc': [], 'adc':[]}
     val_results = {'loss': [], 'acc': [], 'adc':[]}
 
-    # Loss Function
-    bce = nn.BCEWithLogitsLoss()
-    def loss_fn(logits, masks):
-        return bce(logits, masks)
-
-    method = thresholding_method
     torch.cuda.empty_cache()
-
     # Base Model Initialization
     loader = DataLoader(dataset, batch_size=BATCH_SIZE, num_workers=4)
     unet = UNETWithAttention(1).to(device)
@@ -154,71 +197,123 @@ def main(device, dataset_path, checkpoint_path, files_path, thresholding_method 
 
         print("---------------------------------------------------------------------------")
 
+        # Plot main model metrics
+        utils.plot_singlemodel_performance(
+            main_losses, main_accs, main_adcs, f"{model_name}_{NUM_EPOCHS}_main_metrics.png", files_path
+        )
 
-    # Plot main model metrics
-    fig, ax = plt.subplots(3, 1, figsize=(15, 5))
-    ax[0].plot(main_losses, label='Loss')
-    ax[0].set_title('Main Model Loss')
-    ax[0].set_xlabel('Epoch')
-    ax[0].set_ylabel('Loss')
-    ax[0].legend()
-    ax[1].plot(main_accs, label='Accuracy')
-    ax[1].set_title('Main Model Accuracy')
-    ax[1].set_xlabel('Epoch')
-    ax[1].set_ylabel('Accuracy')
-    ax[1].legend()
-    ax[2].plot(main_adcs, label='Average Dice Score[ADC]')
-    ax[2].set_title('Main Model ADC')
-    ax[2].set_xlabel('Epoch')
-    ax[2].set_ylabel('ADC')
-    ax[2].legend()
-    plt.savefig(os.path.join(files_path, f"{model_name}_{NUM_EPOCHS}_main_metrics.png"))
+        # Plot average metrics for 100 epochs
+        plot_performance(train_results, val_results, f"{K_FOLDS}_{model_name}_{NUM_EPOCHS}")
+        
+        # Remove all other saved models
+        keep_best_models(model_name, best_models, checkpoint_path)
 
-    # Plot average metrics for 100 epochs
-    plot_performance(train_results, val_results, f"{K_FOLDS}_{model_name}_{NUM_EPOCHS}")
+def main(dataset_path, checkpoint_path, files_path, args):
+    # Print the arguments
+    utils.print_args(args)
+
+    method = 'basic'
+
+    # Set the device to GPU if available, else CPU
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    print(device)
+
+    # Loss Function
+    bce = nn.BCEWithLogitsLoss()
+    def loss_fn(logits, masks):
+        return bce(logits, masks)
+
+    if args.training_type == 'k_fold':
+        print("Starting K-Fold Training...")
+
+        if args.folds <= 0:
+            raise ValueError("Number of folds must be greater than 0")
+        if not args.folds:
+            raise ValueError("Please provide the number of folds for K-Fold training")
+
+        # Data set initialization
+        dataset = SegTrainDataset(os.path.join(dataset_path, 'train'))
+        print(f"Train Dataset Size: {len(dataset)}")
     
-    # Remove all other saved models
-    keep_best_models(model_name, best_models, checkpoint_path)
+        # K-Fold Training
+        k_fold_training(
+            dataset,
+            args.folds,
+            args.batch_size,
+            args.lr,
+            args.epochs,
+            device,
+            loss_fn,
+            method, 
+            checkpoint_path
+        )
+    elif args.training_type == 'normal':
+        print("Starting Normal Training...")
 
+        # Data set initialization
+        train_dataset = SegTrainDataset(os.path.join(dataset_path, 'train'))
+        valid_dataset = SegTrainDataset(os.path.join(dataset_path, 'valid'))
+
+        print(f"Train Dataset Size: {len(train_dataset)}")
+        print(f"Validation Dataset Size: {len(valid_dataset)}")
+
+        # Normal Training
+        normal_training(
+            train_dataset,
+            valid_dataset,
+            args.epochs,
+            args.batch_size,
+            args.lr,
+            device,
+            loss_fn,
+            method,
+            checkpoint_path
+        )
 
 # Code
 if __name__ == "__main__":
+    warnings.filterwarnings("ignore")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--epochs", help="Number of epochs to run", required=True)
-    parser.add_argument("--folds", help="Number of fold to split the dataset on", required=True)
-    parser.add_argument("--batch_size", help="The batch size used while training", required=True)
-    parser.add_argument("--lr", help="Learning rate for the model", required=False, default=1e-4)
-    parser.add_argument("--seed", help="Seed for reproducability", required=False, default=42)
-    parser.add_argument("--split", help="Split size for dataset creation", required=False, default=0.15)
-    
+    parser.add_argument("--dataset_path", type=str, help="Path to the dataset", required=False, default="./dataset/")
+    parser.add_argument("--epochs", type=int, help="Number of epochs to run", required=True)
+    parser.add_argument("--batch_size", type=int, help="The batch size used while training", required=True)
+    parser.add_argument("--lr", type=float, help="Learning rate for the model", required=False, default=1e-4)
+    parser.add_argument("--training_type", type=str, help="Type of training to run: normal or k_fold", required=False, default='normal')
+    parser.add_argument("--folds", type=int, help="Number of fold to split the dataset on", required=False)
+    parser.add_argument("--seed", type=int, help="Seed for reproducability", required=False, default=42)
+
     args = parser.parse_args()
+
+    # Set the seed for reproducibility
     seed = int(args.seed)
     os.environ['PYTHONSEED'] = str(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
-    thresholding_method = 'basic'
-    warnings.filterwarnings("ignore")
 
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    print(device)
-
-    dataset_path = './dataset/'
+    # Paths for dataset, checkpoints, files, results, and predictions
     checkpoint_path = "./checkpoints/"
     files_path = "./files/"
     results_path = "./results/"
     predictions_path = "./predictions/"
 
+    # Create directories if they do not exist
     create_dir(checkpoint_path)
     create_dir(files_path)
     create_dir(results_path)
     create_dir(predictions_path)
 
-    create_dataset(os.path.join(os.getcwd(), 'data'), dataset_path, float(args.split), seed)
-    
-    if args.epochs and args.folds and args.batch_size:
-        main(device, dataset_path, checkpoint_path, files_path, thresholding_method, int(args.batch_size), int(args.folds), float(args.lr), int(args.epochs))
+    # Dataset path
+    dataset_path = args.dataset_path
+    if not os.path.exists(dataset_path):
+        raise FileNotFoundError(f"Dataset path {dataset_path} does not exist. Please provide a valid dataset path.")
+
+    if args.epochs and args.batch_size and args.lr:
+        main(dataset_path, checkpoint_path, files_path, args)
     else:
         print("Please provide all the required arguments")
         parser.print_help()
 
-    
+
+# python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --epochs 100 --batch_size 16 --lr 1e-4 --training_type normal
+
+# python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --epochs 100 --batch_size 16 --lr 1e-4 --training_type k_fold --folds 5

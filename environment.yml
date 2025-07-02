@@ -116,6 +116,7 @@ dependencies:
   - libcups=2.3.3=hb8b1518_5
   - libcurl=8.14.1=h332b0f4_0
   - libdeflate=1.24=h86f0d12_0
+  - libdicom=1.0.5=hd590300_1
   - libdrm=2.4.125=hb9d3cd8_0
   - libedit=3.1.20250104=pl5321h7949ede_0
   - libegl=1.7.0=ha4b6fd6_2
