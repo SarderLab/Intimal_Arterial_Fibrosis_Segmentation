@@ -38,7 +38,7 @@ def save_dataset(images, masks, save_dir, augmentations):
         ext = file.split('.')[-1]
 
         x = cv2.imread(x, cv2.IMREAD_COLOR)
-        y = cv2.imread(y, cv2.IMREAD_COLOR)
+        y = cv2.imread(y, cv2.IMREAD_GRAYSCALE)
         augment = True if augmentations else False
         if augment:
             aug_x, aug_y = [], []

@@ -17,7 +17,7 @@ cd Intimal_Arterial_Fibrosis_Segmentation
 module load conda
 conda env create -f environment.yaml
 
-# If you aleardy have environment setup but need to update with most new yml file
+# If you already have environment setup but need to update with most new yml file
 conda env update --file environment.yml
 ```
 

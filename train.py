@@ -37,9 +37,6 @@ def normal_training(train_dataset, valid_dataset, NUM_EPOCHS, BATCH_SIZE, LEARNI
     best_val_loss = float('inf')
     best_val_adc = 0.0
 
-    train_results_df = pd.DataFrame(columns = ['Name', 'Accuracy', 'Precision', 'Recall', 'F1 Score', 'Jaccard Score'])
-    validation_results_df = pd.DataFrame(columns = ['Name', 'Accuracy', 'Precision', 'Recall', 'F1 Score', 'Jaccard Score'])
-
     train_d = {'loss': [], 'acc': [], 'adc': []}
     val_d = {'loss': [], 'acc': [], 'adc': []}
 
