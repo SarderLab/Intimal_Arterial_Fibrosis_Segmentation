@@ -7,7 +7,7 @@ import pandas as pd
 import cv2
 
 from bin.utils import get_pred, calc_dice, calculate_metrics, save_logit
-from tqdm.notebook import tqdm
+from tqdm import tqdm
 
 
 # Function to train a model on given dataloader

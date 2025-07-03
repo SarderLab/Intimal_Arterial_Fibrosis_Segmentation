@@ -73,6 +73,10 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
                 point_elements = get_annotation_elements(gc, annotation_id_point)
                 points = process_point_annotation_elements(point_elements)
 
+                if not points:
+                    print(f"No points found in the point annotation for item {item_name}. Skipping...")
+                    continue
+
                 for point_index, point in enumerate(points):
                     closest_polygon = find_closest_polygon_to_point(point, polygons)
 
@@ -157,6 +161,6 @@ if __name__ == "__main__":
 
 # Lylybell: python generate_crops.py --folder_id 685daa87ee65a10c5a310605 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Lylybell/ --point FSGS_point --polygons FSGS --artery_margin 30 --save_flag True
 
-# Connie: python generate_crops.py --folder_id 685d7d90ee65a10c5a040c65 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Connie/ --point Intima_test --polygons arteries/arterioles --artery_margin 30 --save_flag True
+# Connie: python generate_crops.py --folder_id 685d9d31ee65a10c5a30c4ef --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Connie/ --point crescent_pt --polygons CG_crescent --artery_margin 50 --save_flag True
 
 # Angitha: python generate_crops.py --folder_id 685d7d90ee65a10c5a040c65 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Angitha/ --point Intima_test --polygons arteries/arterioles --artery_margin 30 --save_flag True

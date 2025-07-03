@@ -17,7 +17,6 @@ from resources.Models import UNETWithAttention
 from resources.Dataset import SegDataset, SegTrainDataset
 from torch.utils.data import DataLoader, SubsetRandomSampler
 from sklearn.model_selection import KFold
-from tqdm import tqdm
 
 def normal_training(train_dataset, valid_dataset, NUM_EPOCHS, BATCH_SIZE, LEARNING_RATE, device, loss_fn, method, checkpoint_path):
     train_loader = DataLoader(train_dataset, BATCH_SIZE, shuffle=True, num_workers = 2)
@@ -41,11 +40,11 @@ def normal_training(train_dataset, valid_dataset, NUM_EPOCHS, BATCH_SIZE, LEARNI
     val_d = {'loss': [], 'acc': [], 'adc': []}
 
     for epoch in range(NUM_EPOCHS):
-        train_loss, train_acc, train_adc = train(epoch, model, train_loader, loss_fn, optim, method)
+        train_loss, train_acc, train_adc = train(epoch, model, train_loader, loss_fn, optim, NUM_EPOCHS, device, method)
         train_d['loss'].append(train_loss)
         train_d['acc'].append(train_acc)
         train_d['adc'].append(train_adc)
-        val_loss, val_acc, val_adc = validate(epoch, model, valid_loader, loss_fn, optim, method)
+        val_loss, val_acc, val_adc = validate(epoch, model, valid_loader, loss_fn, optim, NUM_EPOCHS, device, method)
         val_d['loss'].append(val_loss)
         val_d['acc'].append(val_acc)
         val_d['adc'].append(val_adc)
@@ -67,7 +66,7 @@ def normal_training(train_dataset, valid_dataset, NUM_EPOCHS, BATCH_SIZE, LEARNI
             metrics = utils.get_metrics(train_loss, train_acc, val_loss, val_acc)
             utils.save_checkpoint(epoch, model, optim, 'adc', metrics, checkpoint_path)
 
-    utils.plot_performance(train_d, val_d, f"{file_name}_{NUM_EPOCHS}")
+    utils.plot_performance(train_d, val_d, "files", f"{file_name}_{NUM_EPOCHS}")
 
 def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, device, loss_fn, method, checkpoint_path):
     """
@@ -203,7 +202,7 @@ def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, dev
         )
 
         # Plot average metrics for 100 epochs
-        plot_performance(train_results, val_results, f"{K_FOLDS}_{model_name}_{NUM_EPOCHS}")
+        plot_performance(train_results, val_results, "files", f"{K_FOLDS}_{model_name}_{NUM_EPOCHS}")
         
         # Remove all other saved models
         keep_best_models(model_name, best_models, checkpoint_path)
@@ -216,7 +215,7 @@ def main(dataset_path, checkpoint_path, files_path, args):
 
     # Set the device to GPU if available, else CPU
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    print(device)
+    print('Device Type:', device)
 
     # Loss Function
     bce = nn.BCEWithLogitsLoss()
@@ -314,6 +313,6 @@ if __name__ == "__main__":
         parser.print_help()
 
 
-# python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --epochs 100 --batch_size 16 --lr 1e-4 --training_type normal
+# python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --epochs 10 --batch_size 4 --lr 1e-4 --training_type normal
 
-# python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --epochs 100 --batch_size 16 --lr 1e-4 --training_type k_fold --folds 5
+# python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --epochs 10 --batch_size 4 --lr 1e-4 --training_type k_fold --folds 2
