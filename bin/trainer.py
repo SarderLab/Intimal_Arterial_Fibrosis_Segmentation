@@ -73,7 +73,7 @@ def validate(epoch, model, loader, loss_fn, optim, num_epochs, device, method = 
     return running_loss, accuracy.cpu().item(), adc
 
 # Function to evaluate a certain dataset of images and masks
-def evaluate(model, epoch, dataset, device, set_type='', method='basic', save=False, dirt = './results/'):
+def evaluate(model, epoch, dataset, device, set_type, predictions_path, method='basic', save=False, results_path='./results/'):
     results = []
     time_taken = []
     saved_path = None
@@ -88,7 +88,7 @@ def evaluate(model, epoch, dataset, device, set_type='', method='basic', save=Fa
             time_taken.append(time.time() - st)
             pred = get_pred(logit, method)
             if save:
-                saved_path = save_logit(pred, name, dataset, set_type)
+                saved_path = save_logit(pred, name, dataset, predictions_path, set_type)
                 
             mask = mask.long()
             
@@ -108,11 +108,11 @@ def evaluate(model, epoch, dataset, device, set_type='', method='basic', save=Fa
     print(f"\tAvg Dice Score: {mean_score[5]:0.4f}")
 
     if save:
-        saved_path = os.path.join('./predictions/', f"{set_type.lower()}_{dataset.uid}")
+        saved_path = os.path.join(predictions_path, f"{set_type.lower()}_{dataset.uid}")
         print(f"Predictions saved at {saved_path}")
         
     df = pd.DataFrame(results, columns = ['Name', 'Accuracy', 'Precision', 'Recall', 'F1 Score', 'Jaccard Score/IoU', 'Dice Score'])
-    file_path = dirt + f"{model._get_name()}{model.uid}_{set_type.lower()}_{epoch}_results.csv"
+    file_path = results_path + f"{model._get_name()}{model.uid}_{set_type.lower()}_{epoch}_results.csv"
     df.to_csv(file_path)
     print(f"Results saved at {file_path}")
 

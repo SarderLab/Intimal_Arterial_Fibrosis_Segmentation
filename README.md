@@ -42,7 +42,7 @@ For accessing the WSI images on [Athena](https://athena.rc.ufl.edu/#), one needs
 
 NOTE: If any of these scripts take longer to process, run this command for GPU access in the terminal:
 ```
-srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --time=2:00:00 --pty bash -i
+srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --partition=hpg-turin --gpus=1 --time=2:00:00 --pty bash -i
 ```
 
 - `-generate_crops.py`: This script is specifically designed to generate the crops from a given list of WSI images contained in a folder on Athena. Running this script generates the cropped images of all specifed polygons **nearest** to the specified point annotation. The script accepts the following arguments:
@@ -57,6 +57,7 @@ srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --time=2:00:00 --pty bash 
 
     These flags allow you to specify the source data, annotation types, cropping parameters, and authentication details required to generate the desired image crops.
 
+    Command for running this script with flags given below:
     ```
     python generate_crops.py --folder_id [Athena folder_id] --working_dir [path in orange/blue] --point [name of point annotation] --polygon [name of polygon annotation] --artery_maegin [margin for cropping]
     ```
@@ -66,7 +67,16 @@ srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --time=2:00:00 --pty bash 
         - `--path`: Path to the directory containing the cropped images and masks. The cropped images must be in the folder called `images` and masks should be in the folder called `masks`.
         - `--splits`: Space-separated split sizes for train/val/test (e.g., "0.7 0.15 0.15").
 
-        These arguments allow you to specify the dataset name, source directory, desired split ratios, and an optional seed for consistent results.
+        These arguments allow you to specify the dataset name, source directory, desired split ratios, and an optional seed for consistent results. You can also change the augmentation methods and types by editing the code. Currently the code performs these Augmentations by default:
+
+    ```
+        augmentations = [
+            HorizontalFlip(p=1.0),
+            CoarseDropout(p=1.0, max_holes=10, max_height=32, max_width=32),
+            RandomBrightnessContrast(p=1.0)
+        ]
+    ```
+    Command for running this script with flags given below:
 
     ```
     python dataset_creator.py --name [dataset_name] --path [path_to_files] --splits [space seperated split sizes]
@@ -78,8 +88,8 @@ srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --time=2:00:00 --pty bash 
     - `--epochs`: Number of training epochs.
     - `--batch_size`: Batch size for training.
     - `--lr`: Initial learning rate for the optimizer.
-    - `--training_type`: Traing in normal setup or K-Fold setup
-    - `--folds`: Number of cross-validation folds to use.
+    - `--training_type`: Traing in normal setup or K-Fold setup: `normal` | `k-fold`
+    - `--folds`: Number of cross-validation folds to use. This is a required field if training_type is `k-fold`.
     - `--seed`: Random seed for reproducibility.
 
     **Training Flow:**
@@ -87,12 +97,22 @@ srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --time=2:00:00 --pty bash 
     2. Loads images and masks from the specified directories. The scripts expect the dataset to be split before hand
     3. Initializes PyTorch Datasets and DataLoaders for both splits.
     4. Sets up the UNET model (with optional attention), optimizer, loss function (`nn.BCELoss`), and learning rate scheduler if specified.
-    5. Performs k-fold cross-validation training if `--folds` > 1 or if folds are specified.
+    5. Performs k-fold cross-validation training if `--folds` > 1 or if training type if `k-fold` folds are specified.
+
+        - If the training type is `k-fold`, the folds should be specified. 
+        - The model trains `k+1` models, out of which `k` models are trained on respective folds of dataset while a main model is trained on the entire dataset and checkpoints of saved according to the average performance of the `k` models.
+        - When the `k-fold` is opted, the script expects the `dataset_path` to not contain any validation set (`valid/`).
     6. Saves model checkpoints and logs metrics (loss, accuracy, etc.) to the specified `--save_dir` using the `--model_uid` for identification.
     7. Optionally applies early stopping if enabled.
     8. Retains only the best-performing model(s) based on validation metrics.
 
 This modular setup allows for flexible experimentation with different datasets, model configurations, and training strategies.
+
+Command for running this script with flags given below:
+
+```
+python train.py --dataset_path [path_to_dataset] --epochs [num_of_epochs] --batch_size [batch_size] --lr [starting_learning_rate] --training_type [training_type]
+```
 
 - `evaluate.py`: The evaluation script goes hand in hand with the training script. The evaluation script uses the test set split formulated in the training script to generate evaluations. The results of the evaluation are logged when the script is run, but users can also view the results stored in csv format in the `./results/` directory. The csv file helps use see the performance of the model on each image from the test set. Like the training, the evaluate script does not require many arguments to be specified. 
     - `--seed`: The user can specify a seed for dataset spliting and random generation. This helps in reproducing results for research purposes.
