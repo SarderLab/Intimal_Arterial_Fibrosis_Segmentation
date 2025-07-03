@@ -7,18 +7,15 @@ import torch.nn as nn
 import torch.nn.functional as F
 import warnings
 import argparse
-import pandas as pd
-import bin.utils as utils
 
-from bin.utils import create_dir, get_metrics, save_checkpoint, plot_performance, keep_best_models
+from bin.utils import create_dir, get_metrics, save_checkpoint, plot_performance, keep_best_models, print_args, plot_singlemodel_performance
 from bin.trainer import train, validate
-from bin.create_dataset import create_dataset
 from resources.Models import UNETWithAttention
-from resources.Dataset import SegDataset, SegTrainDataset
+from resources.Dataset import SegTrainDataset
 from torch.utils.data import DataLoader, SubsetRandomSampler
 from sklearn.model_selection import KFold
 
-def normal_training(train_dataset, valid_dataset, NUM_EPOCHS, BATCH_SIZE, LEARNING_RATE, device, loss_fn, method, checkpoint_path):
+def normal_training(train_dataset, valid_dataset, NUM_EPOCHS, BATCH_SIZE, LEARNING_RATE, device, loss_fn, method, checkpoint_path, files_path):
     train_loader = DataLoader(train_dataset, BATCH_SIZE, shuffle=True, num_workers = 2)
     valid_loader = DataLoader(valid_dataset, BATCH_SIZE // 2, shuffle=False)
     print(f"Number of batches in training set: {len(train_loader)}")
@@ -26,11 +23,13 @@ def normal_training(train_dataset, valid_dataset, NUM_EPOCHS, BATCH_SIZE, LEARNI
 
     torch.cuda.empty_cache()
     model = UNETWithAttention(1).to(device)
+    
+    file_name = f"model_{model._get_name()}{model.uid}"
+    print(f"Model Summary: {file_name}\n", model)
+
     optim = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optim, 'min')
-
-    file_name = f"model_{model._get_name()}{model.uid}_"
-    print(file_name)
+    
 
     best_val_acc = 0.0
     best_val_loss = float('inf')
@@ -53,22 +52,22 @@ def normal_training(train_dataset, valid_dataset, NUM_EPOCHS, BATCH_SIZE, LEARNI
         
         if val_acc > best_val_acc:
             best_val_acc = val_acc
-            metrics = utils.get_metrics(train_loss, train_acc, val_loss, val_acc)
-            utils.save_checkpoint(epoch, model, optim, 'accuracy', metrics, checkpoint_path)
+            metrics = get_metrics(train_loss, train_acc, val_loss, val_acc)
+            save_checkpoint(epoch, model, optim, 'accuracy', metrics, checkpoint_path)
             
         elif val_loss < best_val_loss:
             best_val_loss = val_loss
-            metrics = utils.get_metrics(train_loss, train_acc, val_loss, val_acc)
-            utils.save_checkpoint(epoch, model, optim, 'loss', metrics, checkpoint_path)
-        
+            metrics = get_metrics(train_loss, train_acc, val_loss, val_acc)
+            save_checkpoint(epoch, model, optim, 'loss', metrics, checkpoint_path)
+
         elif val_adc > best_val_adc:
             best_val_adc = val_adc
-            metrics = utils.get_metrics(train_loss, train_acc, val_loss, val_acc)
-            utils.save_checkpoint(epoch, model, optim, 'adc', metrics, checkpoint_path)
+            metrics = get_metrics(train_loss, train_acc, val_loss, val_acc)
+            save_checkpoint(epoch, model, optim, 'adc', metrics, checkpoint_path)
 
-    utils.plot_performance(train_d, val_d, "files", f"{file_name}_{NUM_EPOCHS}")
+    plot_performance(train_d, val_d, files_path, f"{file_name}_{NUM_EPOCHS}")
 
-def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, device, loss_fn, method, checkpoint_path):
+def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, device, loss_fn, method, checkpoint_path, files_path):
     """
     This function is a placeholder for K-Fold training logic.
     It is not implemented in this script but can be used to implement K-Fold training.
@@ -89,6 +88,9 @@ def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, dev
     loader = DataLoader(dataset, batch_size=BATCH_SIZE, num_workers=4)
     unet = UNETWithAttention(1).to(device)
     model_name = f"{unet._get_name()}{unet.uid}"
+
+    print(f"Model Summary: {model_name}\n", unet)
+
     optim = torch.optim.Adam(unet.parameters(), lr=LEARNING_RATE)
 
     # Lists for storing intermediate results
@@ -197,19 +199,19 @@ def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, dev
         print("---------------------------------------------------------------------------")
 
         # Plot main model metrics
-        utils.plot_singlemodel_performance(
+        plot_singlemodel_performance(
             main_losses, main_accs, main_adcs, f"{model_name}_{NUM_EPOCHS}_main_metrics.png", files_path
         )
 
         # Plot average metrics for 100 epochs
-        plot_performance(train_results, val_results, "files", f"{K_FOLDS}_{model_name}_{NUM_EPOCHS}")
+        plot_performance(train_results, val_results, files_path, f"{K_FOLDS}_{model_name}_{NUM_EPOCHS}")
         
         # Remove all other saved models
         keep_best_models(model_name, best_models, checkpoint_path)
 
 def main(dataset_path, checkpoint_path, files_path, args):
     # Print the arguments
-    utils.print_args(args)
+    print_args(args)
 
     method = 'basic'
 
@@ -244,7 +246,8 @@ def main(dataset_path, checkpoint_path, files_path, args):
             device,
             loss_fn,
             method, 
-            checkpoint_path
+            checkpoint_path,
+            files_path
         )
     elif args.training_type == 'normal':
         print("Starting Normal Training...")
@@ -266,7 +269,8 @@ def main(dataset_path, checkpoint_path, files_path, args):
             device,
             loss_fn,
             method,
-            checkpoint_path
+            checkpoint_path,
+            files_path  
         )
 
 # Code
@@ -292,14 +296,10 @@ if __name__ == "__main__":
     # Paths for dataset, checkpoints, files, results, and predictions
     checkpoint_path = "./checkpoints/"
     files_path = "./files/"
-    results_path = "./results/"
-    predictions_path = "./predictions/"
 
     # Create directories if they do not exist
     create_dir(checkpoint_path)
     create_dir(files_path)
-    create_dir(results_path)
-    create_dir(predictions_path)
 
     # Dataset path
     dataset_path = args.dataset_path

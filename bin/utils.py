@@ -7,15 +7,15 @@ from skimage import filters
 import shutil
 
 # Model saving, loading and keeping best models
-def keep_best_models(model_name, best_models, dirt='checkpoints/'):
-    model_path = os.path.join(dirt, model_name)
+def keep_best_models(model_name, best_models, checkpoint_path='checkpoints/'):
+    model_path = os.path.join(checkpoint_path, model_name)
     for key, val in best_models.items():
         for cp in os.listdir(model_path):
             if key in cp and str(val) not in cp:
                 os.remove(os.path.join(model_path, cp))
 
-def save_checkpoint(epoch, model, optim, val=None, metrics = None, dirt='checkpoints/'):
-    file_dir = dirt + f"{model._get_name()}{model.uid}/"
+def save_checkpoint(epoch, model, optim, val=None, metrics = None, checkpoint_path='checkpoints/'):
+    file_dir = checkpoint_path + f"{model._get_name()}{model.uid}/"
     if not os.path.exists(file_dir):
         create_dir(file_dir)    
     file_path = file_dir + f"best_model_by_{val}_{epoch}.pth" if val else file_dir + f"model_at_{epoch}.pth"
@@ -38,8 +38,8 @@ def save_checkpoint(epoch, model, optim, val=None, metrics = None, dirt='checkpo
     else:
         print(f"Saved model at {file_path} at {epoch}.")
 
-def load_checkpoint(model, optimizer, epoch, val=None, dirt='checkpoints/'):
-    file_path = dirt + f"{model._get_name()}{model.uid}/"
+def load_checkpoint(model, optimizer, epoch, val=None, checkpoint_path='checkpoints/'):
+    file_path = checkpoint_path + f"{model._get_name()}{model.uid}/"
     file_path += f"best_model_by_{val}_{epoch}.pth" if val else f"model_at_{epoch}.pth"
     checkpoint = torch.load(file_path)
     model.load_state_dict(checkpoint['model_state_dict'])
@@ -52,10 +52,10 @@ def load_checkpoint(model, optimizer, epoch, val=None, dirt='checkpoints/'):
     else:
         return model, optimizer
     
-def load_checkpoint_from_uid(model, optimizer, uid, epoch, val=None, dirt='checkpoints/'):
-    file_path = os.path.join(dirt, f"{model._get_name()}{uid}/")
+def load_checkpoint_from_uid(model, optimizer, uid, epoch, val=None, checkpoint_path='checkpoints/'):
+    file_path = os.path.join(checkpoint_path, f"{model._get_name()}{uid}/")
     file_path += f"best_model_by_{val}_{epoch}.pth" if val else f"model_at_{epoch}.pth"
-    checkpoint = torch.load(file_path)
+    checkpoint = torch.load(file_path, weights_only=False)
     model.load_state_dict(checkpoint['model_state_dict'])
     optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
     print(f"Model loaded from {file_path}")
@@ -68,8 +68,8 @@ def load_checkpoint_from_uid(model, optimizer, uid, epoch, val=None, dirt='check
         return model, optimizer, None
 
 # Metrics saving, loading and plotting
-def load_metrics(model, epoch, val=None, dirt='checkpoints/'):
-    file_path = dirt + f"{model._get_name()}{model.uid}/"
+def load_metrics(model, epoch, val=None, checkpoint_path='checkpoints/'):
+    file_path = checkpoint_path + f"{model._get_name()}{model.uid}/"
     file_path += f"model_by_{val}_{epoch}.pth" if val else f"model_at_{epoch}.pth"
     checkpoint = torch.load(file_path)
     metrics = checkpoint['metrics']
@@ -170,8 +170,8 @@ def visualize(dataset, method, save_path, set_type = 'Test', dataset_path="./dat
         ax[2].imshow(pred, cmap='gray')
 
 # Saving predictions
-def save_logit(logit, name, dataset, set_type='', dirt = "./predictions/"):
-    path = os.path.join(dirt, f"{set_type.lower()}_{dataset.uid}")
+def save_logit(logit, name, dataset, predictions_path, set_type=''):
+    path = os.path.join(predictions_path, f"{set_type.lower()}_{dataset.uid}")
     logit = logit.cpu().detach().numpy()
     logit = logit * 255
     logit = logit.astype(np.uint8)

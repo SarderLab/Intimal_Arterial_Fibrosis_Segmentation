@@ -7,76 +7,107 @@ import torch
 import warnings
 warnings.filterwarnings("ignore")
 
-from bin.utils import create_dir, load_checkpoint_from_uid
+from bin.utils import create_dir, load_checkpoint_from_uid, print_args
 from bin.trainer import evaluate
 from resources.Models import UNETWithAttention
-from resources.Dataset import IntimaDataset
+from resources.Dataset import SegTrainDataset
 from torch.utils.data import DataLoader
 from torchvision import transforms as T
-from torchsummary import summary
-from tqdm.notebook import tqdm
+from tqdm import tqdm
+
+def get_model(uid, checkpoint_path, checkpoint_epoch, checkpoint_type):
+    """
+    Load the model from the checkpoint.
+    """
+    if checkpoint_type not in ['loss', 'accuracy', 'adc']:
+        raise ValueError(f"Invalid checkpoint type: {checkpoint_type}. Must be one of ['loss', 'accuracy', 'adc']")
+    
+    model_name = f"{UNETWithAttention.__name__}{uid}"
+    print(f"Model Name: {model_name}")
+
+    checkpoints = os.listdir(os.path.join(checkpoint_path, model_name))
+    checkpoints = list(filter(lambda x: checkpoint_type in x, checkpoints))
+    epochs = [int(cp.split('_')[-1].split('.')[0]) for cp in checkpoints]
+    if not epochs:
+        raise FileNotFoundError(f"No checkpoints found for model {model_name} with type {checkpoint_type}.")
+
+    if checkpoint_epoch not in epochs:
+        raise ValueError(f"Checkpoint epoch {checkpoint_epoch} not found for model {model_name}. Available epochs: {epochs}")
+    
+    print(f"Loading {checkpoint_type} checkpoint for {model_name} at epoch {checkpoint_epoch}")
+    unet = UNETWithAttention(1)
+    optim = torch.optim.Adam(unet.parameters(), lr=1e-4)
+    unet, optim, metrics = load_checkpoint_from_uid(unet, optim, uid, checkpoint_epoch, checkpoint_type, checkpoint_path)
+
+    print(f"Model loaded with {sum(p.numel() for p in unet.parameters() if p.requires_grad)} trainable parameters.")
+    print("Model Summary:\n", unet)
+
+    return unet, optim, metrics
 
 
-def main(device, uid, dataset_path, checkpoint_path, results_path, method, save_predictions=False):
-    best_models = ['loss', 'accuracy', 'adc']
+def main(args, test_set_path, checkpoint_path, results_path, predictions_path, method):
 
-    dataset = IntimaDataset(os.path.join(dataset_path, 'test'))
+    # Print the arguments
+    print_args(args)
+
+    # Set the device to GPU if available, else CPU
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    print('Device Type:', device)    
+
+    # Get the Dataset
+    dataset = SegTrainDataset(test_set_path)
     print(f"Test Set Size {len(dataset)}")
 
-    unet = UNETWithAttention(1).to(device)
-    optim = torch.optim.Adam(unet.parameters(), lr=1e-4)
-    model_name = f"{unet._get_name()}{uid}"
-    print(f"Model Name: {model_name}")
-    checkpoints = os.listdir(os.path.join(checkpoint_path, model_name))
-    for model in best_models:
-        for checkpoint in checkpoints:
-            if model in checkpoint:
-                epoch = int(checkpoint.split('_')[-1].split('.')[0])
-                checkpoints.remove(checkpoint)
-                print(f"Loading {checkpoint} for {model_name} at epoch {epoch}")
+    save_predictions = args.save_predictions
 
-                unet, optim, metrics = load_checkpoint_from_uid(unet, optim, uid, epoch, model, checkpoint_path)
-                time_taken, saved_path = evaluate(unet, epoch, dataset, device, "Test", method, save_predictions, results_path)
-                print(f"Took {sum(time_taken):.4f} to predict {len(dataset)} number of images")
-                if saved_path:
-                    print(f"Results saved at {saved_path}")
-
-    best_epoch = 0
-    for cp in checkpoints:
-        epoch = int(cp.split('_')[-1].split('.')[0])
-        if epoch > best_epoch:
-            best_epoch = epoch
+    # Load the model
+    unet, optim, metrics = get_model(args.uid, checkpoint_path, args.checkpoint_epoch, args.checkpoint_type)
+    unet.to(device)
     
-    unet, optim, metrics = load_checkpoint_from_uid(unet, optim, uid, best_epoch, None, checkpoint_path)
-    time_taken, saved_path = evaluate(unet, best_epoch, dataset, device, "Test", method, save_predictions, results_path)
+    # Evaluate the model
+    time_taken, saved_path = evaluate(unet, args.checkpoint_epoch, dataset, device, "Test", predictions_path, method, save_predictions, results_path)
     print(f"Took {sum(time_taken):.4f} to predict {len(dataset)} number of images")
     if saved_path:
         print(f"Results saved at {saved_path}")
 
 
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--seed", help="Seed for reproducability", required=False, default=42)
-    parser.add_argument("--uid", help="Unique ID for model", required=True)
+    parser.add_argument("--dataset_path", type=str, help="Path to the dataset", required=False, default="./dataset/")
+    parser.add_argument("--uid", type=str, help="Unique ID for model", required=True)
+    parser.add_argument("--checkpoint_type", type=str, help="Type of checkpoint to load", required=False, default='loss', choices=['loss', 'accuracy', 'adc'])
+    parser.add_argument("--checkpoint_epoch", type=int, help="Epoch number of the checkpoint to load", required=False, default='best')
+    parser.add_argument("-s", "--save_predictions", action='store_true', help="Save predictions to disk", default=True)
+    parser.add_argument("--seed", type=int, help="Seed for reproducability", required=False, default=42)
 
-    
+
     args = parser.parse_args()
-    os.environ['PYTHONSEED'] = str(int(args.seed))
-    np.random.seed(int(args.seed))
-    torch.manual_seed(int(args.seed))
+    seed = int(args.seed)
+    os.environ['PYTHONSEED'] = str(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
 
-    dataset_path = './dataset/'
     checkpoint_path = "./checkpoints/"
     results_path = "./results/"
-    # predictions_path = "./predictions/"
 
-    create_dir(checkpoint_path)
+    if not os.path.exists(checkpoint_path):
+        raise FileNotFoundError(f"Checkpoint path {checkpoint_path} does not exist.")
+    
     create_dir(results_path)
-    # create_dir(predictions_path)
 
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    device
+    dataset_path = args.dataset_path
+    if not os.path.exists(dataset_path):
+        raise FileNotFoundError(f"Dataset path {dataset_path} does not exist. Please provide a valid dataset path.")
+    
+    test_set_path = os.path.join(dataset_path, 'test')
+    if not os.path.exists(test_set_path):
+        raise FileNotFoundError(f"Test set path {test_set_path} does not exist. Please provide a valid dataset path.")
 
-    uid = str(args.uid)
+    predictions_path = os.path.join(test_set_path, 'predictions')
+    create_dir(predictions_path)
+
     method = 'basic'
-    main(device, uid, dataset_path, checkpoint_path, results_path, method)
+    main(args, test_set_path, checkpoint_path, results_path, predictions_path, method)
+
+# python evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --uid f69206e9 --checkpoint_type loss --checkpoint_epoch 3 -s
