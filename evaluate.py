@@ -74,7 +74,7 @@ def main(args, test_set_path, checkpoint_path, results_path, predictions_path, m
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dataset_path", type=str, help="Path to the dataset", required=False, default="./dataset/")
+    parser.add_argument("--dataset_path", type=str, help="Path to the dataset", required=False, default="dataset/")
     parser.add_argument("--uid", type=str, help="Unique ID for model", required=True)
     parser.add_argument("--checkpoint_type", type=str, help="Type of checkpoint to load", required=False, default='loss', choices=['loss', 'accuracy', 'adc'])
     parser.add_argument("--checkpoint_epoch", type=int, help="Epoch number of the checkpoint to load", required=False, default='best')

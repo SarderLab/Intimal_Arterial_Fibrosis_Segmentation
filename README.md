@@ -65,7 +65,8 @@ srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --partition=hpg-turin --gp
     - `dataset_creator.py`: This script is designed to facilitate the creation of datasets by organizing cropped images and their corresponding ground truth masks into a structured format suitable for training and evaluation. It helps automate the process of pairing images with masks, splitting data into training and validation sets, and ensuring consistency in dataset preparation. The script accepts the following arguments:
         - `--name`: Name of the dataset to be created.
         - `--path`: Path to the directory containing the cropped images and masks. The cropped images must be in the folder called `images` and masks should be in the folder called `masks`.
-        - `--splits`: Space-separated split sizes for train/val/test (e.g., "0.7 0.15 0.15").
+        - `--splits`: Space-separated split sizes for train/val/test (e.g. 0.7 0.15 0.15).
+        - `--resize`: Space-seperated Width anh Height dimensions for resizing your images (e.g. 800 800)
 
         These arguments allow you to specify the dataset name, source directory, desired split ratios, and an optional seed for consistent results. You can also change the augmentation methods and types by editing the code. Currently the code performs these Augmentations by default:
 
@@ -79,7 +80,7 @@ srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --partition=hpg-turin --gp
     Command for running this script with flags given below:
 
     ```
-    python dataset_creator.py --name [dataset_name] --path [path_to_files] --splits [space seperated split sizes]
+    python dataset_creator.py --name [dataset_name] --path [path_to_files] --splits [space seperated split sizes] --resize [space seperated width & height]
     ```
 
 - `train.py`: This script is used to train the segmentation model using user-specified cropped PNG images and their corresponding ground truth masks. The images and masks must be spatially aligned for correct training. The script accepts the following arguments:
@@ -114,11 +115,14 @@ Command for running this script with flags given below:
 python train.py --dataset_path [path_to_dataset] --epochs [num_of_epochs] --batch_size [batch_size] --lr [starting_learning_rate] --training_type [training_type]
 ```
 
-- `evaluate.py`: The evaluation script goes hand in hand with the training script. The evaluation script uses the test set split formulated in the training script to generate evaluations. The results of the evaluation are logged when the script is run, but users can also view the results stored in csv format in the `./results/` directory. The csv file helps use see the performance of the model on each image from the test set. Like the training, the evaluate script does not require many arguments to be specified. 
+- `evaluate.py`: The evaluation script goes hand in hand with the training script. The evaluation script uses the test set split formulated in the training script to generate evaluations. The results of the evaluation are logged when the script is run, but users can also view the results stored in csv format in the `results/` directory. The csv file helps use see the performance of the model on each image from the test set. Like the training, the evaluate script does not require many arguments to be specified.
+    - `--dataset_path`: Path to your dataset which contains 'test' folder
+    - `-uid`: Model UID you want to load
+    - `checkpoint_type`: The type of checkpoint you want to load. Please choose from 'loss', 'accuracy' and 'adc'.
+    - `--checkpoint_epoch`: The epoch which you want to load from the saved models(it should be saved at that epoch)
+    - `-s`|`--save_predictions`: By default this is true, so you predictions will be saved in `test/predictions/[YourModelName-UID]/`.
     - `--seed`: The user can specify a seed for dataset spliting and random generation. This helps in reproducing results for research purposes.
-    - `--uid`: The model's unique identifier string which can be specified. The respective model is fetched from the `./checkpoints` directory.
 
-    The evaluate script runs all the model checkpoints present in the specified model's uid directory. This helps user evaluate the average metrics, observe the results from the `csv` files and make a hcoice for which model performs the best.
 
 - `inference.py`: The final script is the inference script. The user again need to specify many arguments necessary for running inference any the user specified data using user specified model. The script takes a directory of WSI images, crops the correctly annotated WSI images into png images and stores them. The model is then used to generate predictions over these images and finally a `csv` is generated summarizing the requried computations for each image. The following arguments are expected from the inference script:
     - `--api_url`: This requires the API_URL that Girder Client uses to the filter and fetch data.
