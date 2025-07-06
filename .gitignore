@@ -6,3 +6,6 @@ logs/
 public/
 
 __pycache__/
+
+train.sh
+eval.sh

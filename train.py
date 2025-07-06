@@ -30,7 +30,6 @@ def normal_training(train_dataset, valid_dataset, NUM_EPOCHS, BATCH_SIZE, LEARNI
     optim = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optim, 'min')
     
-
     best_val_acc = 0.0
     best_val_loss = float('inf')
     best_val_adc = 0.0
@@ -144,6 +143,7 @@ def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, dev
             fold_scheduler.step(val_loss)
         
             print("---------------------------------------------------------------------------")
+            torch.cuda.empty_cache()
 
         train_loss = np.array(train_losses).mean()
         train_acc = np.array(train_accs).mean()
@@ -208,6 +208,8 @@ def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, dev
         
         # Remove all other saved models
         keep_best_models(model_name, best_models, checkpoint_path)
+
+        torch.cuda.empty_cache()
 
 def main(dataset_path, checkpoint_path, files_path, args):
     # Print the arguments
