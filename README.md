@@ -66,7 +66,7 @@ srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --partition=hpg-turin --gp
         - `--name`: Name of the dataset to be created.
         - `--path`: Path to the directory containing the cropped images and masks. The cropped images must be in the folder called `images` and masks should be in the folder called `masks`.
         - `--splits`: Space-separated split sizes for train/val/test (e.g. 0.7 0.15 0.15).
-        - `--resize`: Space-seperated Width anh Height dimensions for resizing your images (e.g. 800 800)
+        - `--resize`: Space-seperated Width and Height dimensions for resizing your images (e.g. 800 800)
 
         These arguments allow you to specify the dataset name, source directory, desired split ratios, and an optional seed for consistent results. You can also change the augmentation methods and types by editing the code. Currently the code performs these Augmentations by default:
 
