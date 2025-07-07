@@ -7,11 +7,11 @@ import bin.utils as utils
 from shapely.geometry import Polygon
 from bin.get_csv import process_folder_annotations
 from bin.download_svs import download_svs_files, delete_svs_files
-from bin.artery_cropping import get_annotation_id, get_annotation_elements, process_point_annotation_elements, process_annotation_elements, find_closest_polygon_to_point, save_cropped_polygon_image, save_cropped_polygon_image_and_mask
+from bin.artery_cropping import get_annotation_id, get_annotation_elements, process_point_annotation_elements, process_annotation_elements, find_closest_polygon_to_point, save_cropped_polygon_image_and_mask, find_parent_polygon_to_point
 from bin.utils import create_dir
 
 
-def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir: str, dataset_dir: str, point_annotation: str, polgon_annotations: list[str], margin: int, save_flag: bool):
+def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir: str, dataset_dir: str, point_annotation: str, parent_polygon: str, polgon_annotations: list[str], margin: int):
     """
     Process the CSV file and generate cropped artery images.
     Parameters:
@@ -21,8 +21,9 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
     - wsi_dir: Directory where the SVS files are stored
     - dataset_dir: Directory where the cropped images will be saved
     - point_annotation: Name of the point annotation
-    - polgon_annotations: List of names for the polygon annotations for arteries
-    - margin: Margin around the artery for cropping
+    - parent_polygon: Name of the parent polygon annotation
+    - polgon_annotations: List of names for the polygon annotations for segmentation
+    - margin: Margin around the entity for cropping
     - save_flag: Flag to save cropped images
     Returns:
     - output_csv_path: Path to the CSV file containing box coordinates
@@ -46,6 +47,20 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
 
             try:
                 annotation_id_point = get_annotation_id(gc, item_id, point_annotation)
+                
+                parent_polygons = []
+                parent_polygon_found = False
+                annotation_id_parent = get_annotation_id(gc, item_id, parent_polygon)
+                elements_parent = get_annotation_elements(gc, annotation_id_parent)
+                labels_parent = process_annotation_elements(elements_parent)
+
+                parent_polygons.extend([Polygon(poly) for polys in labels_parent.values() for poly in polys if len(poly) >= 4])
+                if parent_polygons:
+                    parent_polygon_found = True
+
+                if not parent_polygon_found:
+                    print(f"No parent polygon annotation found for '{parent_polygon}' for item {item_name}. Skipping...")
+                    continue
 
                 polygons = []
                 polygon_found = False
@@ -63,11 +78,11 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
                         continue
 
                 if not polygon_found:
-                    print(f"No artery annotation found for either name '{polgon_annotations[0]}' or '{polgon_annotations[1]}' for item {item_name}. Skipping...")
+                    print(f"No polygon annotation found for either name '{', '.join(polgon_annotations)}' for item {item_name}. Skipping...")
                     continue
                 
                 if not polygons:
-                    print(f"No artery polygons found for item {item_name}. Skipping...")
+                    print(f"No polygon found for item {item_name}. Skipping...")
                     continue
 
                 point_elements = get_annotation_elements(gc, annotation_id_point)
@@ -78,16 +93,19 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
                     continue
 
                 for point_index, point in enumerate(points):
+                    parent_polygon = find_parent_polygon_to_point(point, parent_polygons)
                     closest_polygon = find_closest_polygon_to_point(point, polygons)
 
-                    if closest_polygon:
+                    if parent_polygon and closest_polygon:
                         base_filename = f"{os.path.splitext(item_name)[0]}_point{point_index}"
                         create_dir(os.path.join(dataset_dir, folder_name, 'images'))
                         output_cropped_path = os.path.join(dataset_dir, folder_name, 'images', f"{base_filename}_cropped.png")
                         create_dir(os.path.join(dataset_dir, folder_name, 'masks'))
                         output_mask_path = os.path.join(dataset_dir, folder_name, 'masks', f"{base_filename}_mask.png")
+                        create_dir(os.path.join(dataset_dir, folder_name, 'overlays'))
+                        output_overlay_path = os.path.join(dataset_dir, folder_name, 'overlays', f"{base_filename}_overlay.png")
 
-                        xmin, ymin, x_max, ymax = save_cropped_polygon_image_and_mask(svs_file_path, closest_polygon, output_cropped_path, output_mask_path, margin=margin, save_flag=save_flag)
+                        xmin, ymin, x_max, ymax = save_cropped_polygon_image_and_mask(svs_file_path, parent_polygon, closest_polygon, output_cropped_path, output_mask_path, output_overlay_path, margin=margin)
                         box_coords.append([item_name, point_index, xmin, ymin, x_max, ymax])
                         print(f"{idx + 1}: Processing point at index {point_index} for item {item_name}...")
                     else:
@@ -117,12 +135,13 @@ def main(args):
 
     FOLDER_ID = args.folder_id  # This should be the folder ID in Girder
     WORKING_DIR = args.working_dir  # This should be the working directory for saving WSI and dataset
-    ARTERY_MARGIN = args.artery_margin  # This should be the margin around the artery for cropping
+    MARGIN = args.margin  # This should be the margin around the polygon for cropping
     
     # Ensure the working directory exists
     point_annotation = args.point  # This should be the name of the point annotation
     polgon_annotations = args.polygons  # This should be a list of names for the polygon annotations
-    annotation_reqs = [point_annotation] + polgon_annotations
+    parent_polygon_annot = args.parent_polygon # This should be the name of the parent polygon annotation
+    annotation_reqs = [point_annotation] + polgon_annotations + [parent_polygon_annot]
         
     folder_name, csv_path = process_folder_annotations(gc, FOLDER_ID, annotation_reqs)
 
@@ -134,7 +153,7 @@ def main(args):
     wsi_count, wsi_dir_path = download_svs_files(gc, csv_path, folder_name, wsi_dir)
     print(f"Downloaded {wsi_count} WSI files.")
 
-    output_csv_path, folder_name = process_csv_and_generate_crops(gc, csv_path, folder_name, wsi_dir, dataset_dir, point_annotation, polgon_annotations, ARTERY_MARGIN, args.save_flag)
+    output_csv_path, folder_name = process_csv_and_generate_crops(gc, csv_path, folder_name, wsi_dir, dataset_dir, point_annotation, parent_polygon_annot, polgon_annotations, MARGIN)
     print(f"Box coordinates saved to {output_csv_path}")
 
     # Clean up downloaded SVS files
@@ -147,10 +166,10 @@ if __name__ == "__main__":
     parser.add_argument('--token', type=str, help="Girder API Token", default="EXQLa2Ts6qa6swhKBu5mzTPLeCtyNlN5oijxiGCY46RitGp0IiTEIpQhaeXW5Ydn")
     parser.add_argument('--folder_id', type=str, help="Folder ID in Girder", required=True) 
     parser.add_argument('--working_dir', type=str, default="/orange/pinaki.sarder/anish.tatke/INTIMA/Anish/", help="Working directory for saving WSI and dataset Please specifiy the full path")
-    parser.add_argument('--artery_margin', type=int, default=30, help="Margin around the artery for cropping")
+    parser.add_argument('--margin', type=int, default=10, help="Margin around the artery for cropping")
     parser.add_argument('--point', type=str, required=True, help="Name of the point annotation")
     parser.add_argument('--polygons', type=str, nargs='+', required=True, help="Names of the polygon annotations for arteries")
-    parser.add_argument('--save_flag', type=bool, default=True, help="Flag to save cropped images")
+    parser.add_argument('--parent_polygon', type=str, required=False, help="Name of the parent polygon annotation for arteries", default="non_globally_sclerotic_glomeruli")
 
     args = parser.parse_args()
     main(args)

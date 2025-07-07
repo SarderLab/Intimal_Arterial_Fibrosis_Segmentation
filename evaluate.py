@@ -49,7 +49,7 @@ def get_model(uid, checkpoint_path, checkpoint_epoch, checkpoint_type):
     return unet, optim, metrics
 
 
-def main(args, test_set_path, checkpoint_path, results_path, predictions_path, method):
+def main(args, test_set_path, checkpoint_path, results_path, method):
 
     # Print the arguments
     print_args(args)
@@ -69,7 +69,7 @@ def main(args, test_set_path, checkpoint_path, results_path, predictions_path, m
     unet.to(device)
     
     # Evaluate the model
-    time_taken, saved_path = evaluate(unet, args.checkpoint_epoch, dataset, device, "Test", predictions_path, method, save_predictions, results_path)
+    time_taken, saved_path = evaluate(unet, args.checkpoint_epoch, dataset, device, "Test", test_set_path, method, save_predictions, results_path)
     print(f"Took {sum(time_taken):.4f} to predict {len(dataset)} number of images")
     if saved_path:
         print(f"Results saved at {saved_path}")
@@ -108,10 +108,7 @@ if __name__ == "__main__":
     if not os.path.exists(test_set_path):
         raise FileNotFoundError(f"Test set path {test_set_path} does not exist. Please provide a valid dataset path.")
 
-    predictions_path = os.path.join(test_set_path, 'predictions')
-    create_dir(predictions_path)
-
     method = 'basic'
-    main(args, test_set_path, checkpoint_path, results_path, predictions_path, method)
+    main(args, test_set_path, checkpoint_path, results_path, method)
 
 # python evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --uid f69206e9 --checkpoint_type loss --checkpoint_epoch 3 -s

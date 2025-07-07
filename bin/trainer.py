@@ -6,7 +6,8 @@ import torch.nn.functional as F
 import pandas as pd
 import cv2
 
-from bin.utils import get_pred, calc_dice, calculate_metrics, save_logit
+from bin.utils import get_pred, calc_dice, calculate_metrics, generate_overlays, save_logit, create_dir
+
 from tqdm import tqdm
 
 
@@ -73,7 +74,10 @@ def validate(epoch, model, loader, loss_fn, optim, num_epochs, device, method = 
     return running_loss, accuracy.cpu().item(), adc
 
 # Function to evaluate a certain dataset of images and masks
-def evaluate(model, epoch, dataset, device, set_type, predictions_path, method='basic', save=False, results_path='./results/'):
+def evaluate(model, epoch, dataset, device, set_type, test_set_path, method='basic', save=False, results_path='./results/'):
+    predictions_path = os.path.join(test_set_path, 'predictions')
+    create_dir(predictions_path)
+
     results = []
     time_taken = []
     saved_path = None
@@ -108,7 +112,10 @@ def evaluate(model, epoch, dataset, device, set_type, predictions_path, method='
     print(f"\tAvg Dice Score: {mean_score[5]:0.4f}")
 
     if save:
-        saved_path = os.path.join(predictions_path, f"{set_type.lower()}_{dataset.uid}")
+        dataset_name = f"{set_type.lower()}_{dataset.uid}"
+        saved_path = os.path.join(predictions_path, dataset_name)
+
+        generate_overlays(test_set_path, dataset_name)
         print(f"Predictions saved at {saved_path}")
         
     df = pd.DataFrame(results, columns = ['Name', 'Accuracy', 'Precision', 'Recall', 'F1 Score', 'Jaccard Score/IoU', 'Dice Score'])

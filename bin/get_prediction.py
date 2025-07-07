@@ -8,7 +8,7 @@ import torch.nn.functional as F
 import warnings
 warnings.filterwarnings("ignore")
 
-from bin.utils import load_checkpoint_from_uid, get_pred, create_dir
+from bin.utils import load_checkpoint_from_uid, get_pred, create_dir, generate_overlays
 from resources.Models import UNETWithAttention
 from resources.Dataset import IntimaDataset
 from tqdm.notebook import tqdm
@@ -58,36 +58,9 @@ def evaluate(dataset_path, checkpoint_params, save_flag=True, method='basic'):
     
     print(f"Time taken to evaluate {eval_count} images: {np.mean(time_taken):0.4f} seconds")
     if save_flag:
+        dataset_name = f"test_{dataset.uid}"
         print(f"Predictions saved at {save_path}")
-        generate_overlays(dataset_path)
-    
-def generate_overlays(dataset_path):
-    create_dir(os.path.join(dataset_path, 'overlays'))
-    if len(os.listdir(os.path.join(dataset_path, 'images'))) != len(os.listdir(os.path.join(dataset_path, 'predictions'))):
-        print("Images and predictions count mismatch. Skipping overlay generation...")
-        return
-    
-    image_list = os.listdir(os.path.join(dataset_path, 'images'))
-    try:
-        for file in image_list:
-            image = cv2.imread(os.path.join(dataset_path, 'images', file), cv2.IMREAD_COLOR)
-            image = cv2.resize(image, (IntimaDataset.WIDTH, IntimaDataset.HEIGHT), interpolation = cv2.INTER_AREA)
-            pred = cv2.imread(os.path.join(dataset_path, 'predictions', file), cv2.IMREAD_GRAYSCALE)
-            pred = cv2.resize(pred, (IntimaDataset.WIDTH, IntimaDataset.HEIGHT), interpolation = cv2.INTER_AREA)
-
-            overlay = create_overlay(image, pred)
-            cv2.imwrite(os.path.join(dataset_path, 'overlays', file), overlay)
-        print(f"Overlays generated at {os.path.join(dataset_path, 'overlays')}")
-
-    except Exception as e:
-        print(f"Error generating overlays: {e}")
-    
-def create_overlay(image, mask, alpha=0.5):
-    if len(mask.shape) == 2:
-        mask = cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR)
-
-    overlay = cv2.addWeighted(image, alpha, mask, (1 - alpha), 0)
-    return overlay
+        generate_overlays(dataset_path, dataset_name)
 
 # Function to save the prediction as image
 def save_prediction(logit, name, save_path):
