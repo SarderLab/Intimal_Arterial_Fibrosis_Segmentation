@@ -5,6 +5,7 @@ import numpy as np
 import cv2
 from skimage import filters
 import shutil
+from resources.Dataset import SegTrainDataset
 
 # Model saving, loading and keeping best models
 def keep_best_models(model_name, best_models, checkpoint_path='checkpoints/'):
@@ -287,3 +288,43 @@ def print_args(args):
     print("Arguments:")
     for arg in vars(args):
         print(f"{arg}: {getattr(args, arg)}")
+
+def generate_overlays(path, dataset_name):
+    create_dir(os.path.join(path, 'overlays'))
+    if len(os.listdir(os.path.join(path, 'images'))) != len(os.listdir(os.path.join(path, 'predictions', dataset_name))):
+        print("Images and predictions count mismatch. Skipping overlay generation...")
+        return
+    
+    create_dir(os.path.join(path, 'overlays', dataset_name))
+    image_list = os.listdir(os.path.join(path, 'images'))
+    try:
+        for file in image_list:
+            image = cv2.imread(os.path.join(path, 'images', file), cv2.IMREAD_COLOR)
+            image = cv2.resize(image, (SegTrainDataset.WIDTH, SegTrainDataset.HEIGHT), interpolation = cv2.INTER_AREA)
+            pred = cv2.imread(os.path.join(path, 'predictions', dataset_name, file), cv2.IMREAD_GRAYSCALE)
+            pred = cv2.resize(pred, (SegTrainDataset.WIDTH, SegTrainDataset.HEIGHT), interpolation = cv2.INTER_AREA)
+
+            overlay = create_overlay(image, pred)
+            cv2.imwrite(os.path.join(path, 'overlays', dataset_name, file), overlay)
+        print(f"Overlays generated at {os.path.join(path, 'overlays', dataset_name)}")
+
+    except Exception as e:
+        print(f"Error generating overlays: {e}")
+
+def create_overlay(image, mask, alpha=0.5):
+    # Ensure mask is binary (0 or 255)
+    if mask.max() > 1:
+        mask_bin = (mask > 127).astype(np.uint8)
+    else:
+        mask_bin = mask.astype(np.uint8)
+
+    # Create a red mask
+    red_mask = np.zeros_like(image)
+    red_mask[..., 2] = 255  # OpenCV uses BGR, so channel 2 is red
+
+    # Apply the binary mask to the red mask
+    red_mask = cv2.bitwise_and(red_mask, red_mask, mask=mask_bin)
+
+    # Overlay the red mask on the image
+    overlay = cv2.addWeighted(image, 1 - alpha, red_mask, alpha, 0)
+    return overlay

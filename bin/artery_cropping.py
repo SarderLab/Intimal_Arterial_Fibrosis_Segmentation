@@ -40,7 +40,7 @@ def process_annotation_elements(elements):
 
     return labels
 
-# Function to get the artery polygons
+# Function to get the polygons
 def find_closest_polygon_to_point(point, polygons):
     closest_polygon = None
     min_distance = float('inf')
@@ -57,6 +57,15 @@ def find_closest_polygon_to_point(point, polygons):
             closest_polygon = poly
             
     return closest_polygon
+
+# Function to get the parnet polygons
+def find_parent_polygon_to_point(point, polygons):
+    for poly in polygons:
+        polygon = Polygon(poly)
+        
+        if polygon.contains(point):
+            return poly
+    return None
 
 # Function to save the cropped artery image
 def save_cropped_polygon_image(svs_file_path, poly, output_cropped_path, margin=10, save_flag=True):
@@ -79,12 +88,12 @@ def save_cropped_polygon_image(svs_file_path, poly, output_cropped_path, margin=
     return x_min, y_min, x_max, y_max
 
 def save_cropped_polygon_image_and_mask(
-    svs_file_path, poly, output_cropped_path, output_mask_path, margin=10, save_flag=True
+    svs_file_path, parent_poly, mask_poly, output_cropped_path, output_mask_path, output_overlay_path, margin=10
 ):
     """
     Save both the cropped image and aligned binary mask from WSI using tiffslide and shapely.
     """
-    polygon = Polygon(poly)
+    polygon = Polygon(parent_poly)
     slide = tiffslide.TiffSlide(svs_file_path)
     slide_dims = slide.level_dimensions[0]  # Full res
 
@@ -102,17 +111,40 @@ def save_cropped_polygon_image_and_mask(
     region = slide.read_region((x_min, y_min), 0, (width, height)).convert("RGB")
     region_np = np.array(region)
 
+    mask_np = save_cropped_polygon_mask(mask_poly, x_min, y_min, width, height)
+
+    # Save RGB crop
+    cv2.imwrite(output_cropped_path, cv2.cvtColor(region_np, cv2.COLOR_RGB2BGR))
+    # Save mask
+    Image.fromarray((mask_np * 255).astype(np.uint8)).save(output_mask_path)
+
+    # Save overlay
+    overlay = save_overlay(region_np, mask_np)
+    cv2.imwrite(output_overlay_path, cv2.cvtColor(overlay, cv2.COLOR_RGB2BGR))
+    
+    return x_min, y_min, x_max, y_max
+
+def save_overlay(region_np, mask_np, alpha=0.5):
+    """
+    Save the overlay of the cropped image and mask.
+    """
+    overlay = region_np.copy()
+    colored_mask = np.zeros_like(region_np)
+    colored_mask[mask_np.astype(bool)] = [255, 0, 0]  # Red overlay for mask
+
+    cv2.addWeighted(colored_mask, alpha, overlay, 1 - alpha, 0, overlay)
+    return overlay
+
+def save_cropped_polygon_mask(poly, x_min, y_min, width, height):
+    """
+    Save the cropped polygon mask from WSI using tiffslide and shapely.
+    """
+    polygon = Polygon(poly)
+
     # Generate aligned binary mask
     mask_img = Image.new("L", (width, height), 0)
     draw = ImageDraw.Draw(mask_img)
     adjusted_coords = [(x - x_min, y - y_min) for x, y in polygon.exterior.coords]
     draw.polygon(adjusted_coords, outline=1, fill=1)
     mask_np = np.array(mask_img)
-
-    if save_flag:
-        # Save RGB crop
-        cv2.imwrite(output_cropped_path, cv2.cvtColor(region_np, cv2.COLOR_RGB2BGR))
-        # Save mask
-        Image.fromarray((mask_np * 255).astype(np.uint8)).save(output_mask_path)
-
-    return x_min, y_min, x_max, y_max
+    return mask_np

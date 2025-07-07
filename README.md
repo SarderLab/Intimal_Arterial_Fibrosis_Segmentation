@@ -51,7 +51,7 @@ srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --partition=hpg-turin --gp
     - `--working_dir`: Path to the local directory where cropped images and masks will be saved.
     - `--point`: Name of the point annotation to use for locating regions of interest (e.g., "Intima_test").
     - `--polygon`: Name of the polygon annotation to use for cropping (e.g., "arteries/arterioles").
-    - `--artery_margin`: Margin (in pixels) to include around the polygon annotation when cropping.
+    - `--margin`: Margin (in pixels) to include around the polygon annotation when cropping.
     - `--api_url`: The API endpoint URL for Athena's Girder Client (e.g., `https://athena.rc.ufl.edu/api/v1/`).
     - `--token`: User's private authentication token for accessing the Athena API.
 
@@ -59,7 +59,7 @@ srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --partition=hpg-turin --gp
 
     Command for running this script with flags given below:
     ```
-    python generate_crops.py --folder_id [Athena folder_id] --working_dir [path in orange/blue] --point [name of point annotation] --polygon [name of polygon annotation] --artery_maegin [margin for cropping]
+    python generate_crops.py --folder_id [Athena folder_id] --working_dir [path in orange/blue] --point [name of point annotation] --polygon [name of polygon annotation] --margin [margin for cropping]
     ```
 
     - `dataset_creator.py`: This script is designed to facilitate the creation of datasets by organizing cropped images and their corresponding ground truth masks into a structured format suitable for training and evaluation. It helps automate the process of pairing images with masks, splitting data into training and validation sets, and ensuring consistency in dataset preparation. The script accepts the following arguments:
