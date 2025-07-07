@@ -5,6 +5,13 @@ checkpoints/
 logs/
 public/
 
+# Ignore Python bytecode files
+*.pyc
+*.pyo
+*.pyd
+# Ignore Python cache directories
+.ipynb_checkpoints/
+
 __pycache__/
 
 train.sh
