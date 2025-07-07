@@ -19,20 +19,24 @@ def get_model(uid, checkpoint_path, checkpoint_epoch, checkpoint_type):
     """
     Load the model from the checkpoint.
     """
-    if checkpoint_type not in ['loss', 'accuracy', 'adc']:
-        raise ValueError(f"Invalid checkpoint type: {checkpoint_type}. Must be one of ['loss', 'accuracy', 'adc']")
+    if checkpoint_type and checkpoint_type not in ['loss', 'accuracy', 'adc']:
+        raise ValueError(f"Invalid checkpoint type: {checkpoint_type}. Must be one of ['loss', 'accuracy', 'adc'] or not specified.")
     
     model_name = f"{UNETWithAttention.__name__}{uid}"
     print(f"Model Name: {model_name}")
 
     checkpoints = os.listdir(os.path.join(checkpoint_path, model_name))
-    checkpoints = list(filter(lambda x: checkpoint_type in x, checkpoints))
+    checkpoints = list(filter(lambda x: checkpoint_type in x, checkpoints)) if checkpoint_type else list(filter(lambda x: 'at' in x, checkpoints))
     epochs = [int(cp.split('_')[-1].split('.')[0]) for cp in checkpoints]
+
     if not epochs:
         raise FileNotFoundError(f"No checkpoints found for model {model_name} with type {checkpoint_type}.")
-
-    if checkpoint_epoch not in epochs:
-        raise ValueError(f"Checkpoint epoch {checkpoint_epoch} not found for model {model_name}. Available epochs: {epochs}")
+    
+    if checkpoint_epoch == 'best':
+        checkpoint_epoch = max([int(epoch) for epoch in epochs])
+    else:
+        if checkpoint_epoch not in epochs:
+            raise ValueError(f"Checkpoint epoch {checkpoint_epoch} not found for model {model_name}. Available epochs: {epochs}")
     
     print(f"Loading {checkpoint_type} checkpoint for {model_name} at epoch {checkpoint_epoch}")
     unet = UNETWithAttention(1)
@@ -76,8 +80,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset_path", type=str, help="Path to the dataset", required=False, default="dataset/")
     parser.add_argument("--uid", type=str, help="Unique ID for model", required=True)
-    parser.add_argument("--checkpoint_type", type=str, help="Type of checkpoint to load", required=False, default='loss', choices=['loss', 'accuracy', 'adc'])
-    parser.add_argument("--checkpoint_epoch", type=int, help="Epoch number of the checkpoint to load", required=False, default='best')
+    parser.add_argument("--checkpoint_type", type=str, help="Type of checkpoint to load", required=False, default=None, choices=['loss', 'accuracy', 'adc'])
+    parser.add_argument("--checkpoint_epoch", type=str, help="Epoch number of the checkpoint to load", required=False, default='best')
     parser.add_argument("-s", "--save_predictions", action='store_true', help="Save predictions to disk", default=True)
     parser.add_argument("--seed", type=int, help="Seed for reproducability", required=False, default=42)
 
