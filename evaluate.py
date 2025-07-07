@@ -19,7 +19,7 @@ def get_model(uid, checkpoint_path, checkpoint_epoch, checkpoint_type):
     """
     Load the model from the checkpoint.
     """
-    if checkpoint_type not in ['loss', 'accuracy', 'adc'] and checkpoint_type != '':
+    if checkpoint_type and checkpoint_type not in ['loss', 'accuracy', 'adc']:
         raise ValueError(f"Invalid checkpoint type: {checkpoint_type}. Must be one of ['loss', 'accuracy', 'adc'] or not specified.")
     
     model_name = f"{UNETWithAttention.__name__}{uid}"

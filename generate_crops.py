@@ -155,9 +155,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     main(args)
 
-# srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --time=2:00:00 --pty bash -i
+# srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --partition=hpg-turin --gpus=1 --time=3:00:00 --pty bash -i
 
-# Anish: python generate_crops.py --folder_id 67802cf6f7a7e89bb4045fe5 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Anish/ --point Intima_test --polygons arteries/arterioles --artery_margin 30 --save_flag True
+# Anish: python generate_crops.py --folder_id 685d9d31ee65a10c5a30c4ef --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Anish/ --point crescent_pt --polygons CG_crescent --artery_margin 30 --save_flag True
 
 # Lylybell: python generate_crops.py --folder_id 685daa87ee65a10c5a310605 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Lylybell/ --point FSGS_point --polygons FSGS --artery_margin 30 --save_flag True
 
