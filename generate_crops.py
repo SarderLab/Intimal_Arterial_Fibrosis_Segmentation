@@ -78,7 +78,7 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
                         continue
 
                 if not polygon_found:
-                    print(f"No polygon annotation found for either name '{"".join(polgon_annotations)}' for item {item_name}. Skipping...")
+                    print(f"No polygon annotation found for either name '{', '.join(polgon_annotations)}' for item {item_name}. Skipping...")
                     continue
                 
                 if not polygons:
@@ -140,7 +140,7 @@ def main(args):
     # Ensure the working directory exists
     point_annotation = args.point  # This should be the name of the point annotation
     polgon_annotations = args.polygons  # This should be a list of names for the polygon annotations
-    parent_polygon_annot = "non_globally_sclerotic_glomeruli"
+    parent_polygon_annot = args.parent_polygon # This should be the name of the parent polygon annotation
     annotation_reqs = [point_annotation] + polgon_annotations + [parent_polygon_annot]
         
     folder_name, csv_path = process_folder_annotations(gc, FOLDER_ID, annotation_reqs)
@@ -169,6 +169,7 @@ if __name__ == "__main__":
     parser.add_argument('--margin', type=int, default=10, help="Margin around the artery for cropping")
     parser.add_argument('--point', type=str, required=True, help="Name of the point annotation")
     parser.add_argument('--polygons', type=str, nargs='+', required=True, help="Names of the polygon annotations for arteries")
+    parser.add_argument('--parent_polygon', type=str, required=False, help="Name of the parent polygon annotation for arteries", default="non_globally_sclerotic_glomeruli")
 
     args = parser.parse_args()
     main(args)
