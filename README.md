@@ -50,7 +50,8 @@ srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --partition=hpg-turin --gp
     - `--folder_id`: The unique identifier for the folder on Athena containing the annotated WSI images.
     - `--working_dir`: Path to the local directory where cropped images and masks will be saved.
     - `--point`: Name of the point annotation to use for locating regions of interest (e.g., "Intima_test").
-    - `--polygon`: Name of the polygon annotation to use for cropping (e.g., "arteries/arterioles").
+    - `--parent_polygon`: Name of the parent polygon annotation, by default we will be using "non_globally_sclerotic_glomerulli"
+    - `--polygon`: Name of the polygon annotation to use for cropping (e.g., "arteries/arterioles", "CG_cresent", "FSGS", etc).
     - `--margin`: Margin (in pixels) to include around the polygon annotation when cropping.
     - `--api_url`: The API endpoint URL for Athena's Girder Client (e.g., `https://athena.rc.ufl.edu/api/v1/`).
     - `--token`: User's private authentication token for accessing the Athena API.

@@ -11,7 +11,7 @@ from bin.artery_cropping import get_annotation_id, get_annotation_elements, proc
 from bin.utils import create_dir
 
 
-def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir: str, dataset_dir: str, point_annotation: str, parent_polygon: str, polgon_annotations: list[str], margin: int):
+def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir: str, dataset_dir: str, point_annotation: str, parent_polygon_annot: str, polgon_annotations: list[str], margin: int):
     """
     Process the CSV file and generate cropped artery images.
     Parameters:
@@ -50,16 +50,20 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
                 
                 parent_polygons = []
                 parent_polygon_found = False
-                annotation_id_parent = get_annotation_id(gc, item_id, parent_polygon)
+                annotation_id_parent = get_annotation_id(gc, item_id, parent_polygon_annot)
                 elements_parent = get_annotation_elements(gc, annotation_id_parent)
                 labels_parent = process_annotation_elements(elements_parent)
 
                 parent_polygons.extend([Polygon(poly) for polys in labels_parent.values() for poly in polys if len(poly) >= 4])
                 if parent_polygons:
                     parent_polygon_found = True
+                else:
+                    print(f"No valid parent polygon found for '{parent_polygon_annot}' for item {item_name}. Skipping...")
+                    continue
+
 
                 if not parent_polygon_found:
-                    print(f"No parent polygon annotation found for '{parent_polygon}' for item {item_name}. Skipping...")
+                    print(f"No parent polygon annotation found for '{parent_polygon_annot}' for item {item_name}. Skipping...")
                     continue
 
                 polygons = []
@@ -176,10 +180,10 @@ if __name__ == "__main__":
 
 # srun --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=8gb --partition=hpg-turin --gpus=1 --time=3:00:00 --pty bash -i
 
-# Anish: python generate_crops.py --folder_id 685d9d31ee65a10c5a30c4ef --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Anish/ --point crescent_pt --polygons CG_crescent --artery_margin 30 --save_flag True
+# Anish: python generate_crops.py --folder_id 686d630aee65a10c5ac15dcc --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Anish/ --point crescent_pt --polygons CG_crescent --margin 30
 
-# Lylybell: python generate_crops.py --folder_id 685daa87ee65a10c5a310605 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Lylybell/ --point FSGS_point --polygons FSGS --artery_margin 30 --save_flag True
+# Lylybell: python generate_crops.py --folder_id 685daa87ee65a10c5a310605 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Anish/ --point FSGS_point --polygons FSGS --margin 50
 
-# Connie: python generate_crops.py --folder_id 685d9d31ee65a10c5a30c4ef --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Connie/ --point crescent_pt --polygons CG_crescent --artery_margin 50 --save_flag True
+# Connie: python generate_crops.py --folder_id 68655591ee65a10c5a4faed7 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Connie/ --point crescent_pt --polygons CG_crescent --margin 50
 
-# Angitha: python generate_crops.py --folder_id 685d7d90ee65a10c5a040c65 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Angitha/ --point Intima_test --polygons arteries/arterioles --artery_margin 30 --save_flag True
+# Angitha: python generate_crops.py --folder_id 685d7d90ee65a10c5a040c65 --working_dir /orange/pinaki.sarder/anish.tatke/INTIMA/Angitha/ --point Intima_test --polygons arteries/arterioles --margin 30

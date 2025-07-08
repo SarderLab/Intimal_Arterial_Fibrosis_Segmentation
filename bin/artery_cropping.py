@@ -10,7 +10,7 @@ def get_annotation_id(gc, item_id, annotation_name):
     for annotation in annotations:
         if annotation['annotation']['name'] == annotation_name:
             return annotation['_id']
-    raise ValueError(f"Annotation with name '{annotation_name}' not found for item ID {item_id}.")
+    raise ValueError(f"Annotation with name not '{annotation_name}' found for item id {item_id}.")
 
 # Function to get the annotation elements
 def get_annotation_elements(gc, annotation_id):
@@ -26,6 +26,8 @@ def process_point_annotation_elements(elements):
     for element in elements:
         if element['type'] == 'point':
             points.append(Point(element['center'][:2]))
+        else:
+            raise ValueError(f"Unsupported element type: {element['type']}. Expected 'point'.")
     return points
 
 # Function to process the annotation elements
@@ -36,7 +38,10 @@ def process_annotation_elements(elements):
         if label:
             if label not in labels:
                 labels[label] = []
-            labels[label].append(np.array(element['points'])[:, :2])
+            if 'points' in element:
+                labels[label].append(np.array(element['points'])[:, :2])
+            else:
+                raise ValueError(f"Key 'points' key not found in element`. Skipping this element.")
 
     return labels
 
