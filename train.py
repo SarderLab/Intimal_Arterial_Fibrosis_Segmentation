@@ -8,6 +8,7 @@ import torch.nn.functional as F
 import warnings
 import argparse
 
+from torchvision import transforms as T
 from bin.utils import create_dir, get_metrics, save_checkpoint, plot_performance, keep_best_models, print_args, plot_singlemodel_performance
 from bin.trainer import train, validate
 from resources.Models import UNETWithAttention
@@ -107,8 +108,8 @@ def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, dev
     )
 
     # K-Fold Model, Optimizer and Scheduler Initialization
-    models = [UNETWithAttention(1).to(device) for _ in range(K_FOLDS)]
-    optimizers = [torch.optim.Adam(unet.parameters(), lr=LEARNING_RATE) for unet in models]
+    models = [UNETWithAttention(1) for _ in range(K_FOLDS)]
+    optimizers = [torch.optim.Adam(model.parameters(), lr=LEARNING_RATE) for model in models]
     schedulers = [torch.optim.lr_scheduler.ReduceLROnPlateau(optim, 'min') for optim in optimizers]
 
     # Model Run
@@ -120,6 +121,9 @@ def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, dev
         train_adcs = []
         val_adcs = []
         for fold, (train_sampler, valid_sampler, fold_model, fold_optim, fold_scheduler) in enumerate(zip(train_samplers, valid_samplers, models, optimizers, schedulers)):
+            fold_model.to(device)
+            fold_model.train()
+
             file_name = f"model_{fold_model._get_name()}{fold_model.uid}_"
             print(f"Epoch {epoch+1}\tFold: {fold + 1}\t Model: {file_name}")
             print("---------------------------------------------------------------------------")
@@ -141,7 +145,9 @@ def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, dev
             val_adcs.append(val_adc)
             
             fold_scheduler.step(val_loss)
-        
+
+            fold_model = fold_model.cpu()
+            del fold_model, fold_optim, fold_scheduler
             print("---------------------------------------------------------------------------")
             torch.cuda.empty_cache()
 
@@ -211,7 +217,7 @@ def k_fold_training(dataset, K_FOLDS, BATCH_SIZE, LEARNING_RATE, NUM_EPOCHS, dev
 
         torch.cuda.empty_cache()
 
-def main(dataset_path, checkpoint_path, files_path, args):
+def main(dataset_path, checkpoint_path, files_path, args, transforms=None):
     # Print the arguments
     print_args(args)
 
@@ -235,7 +241,7 @@ def main(dataset_path, checkpoint_path, files_path, args):
             raise ValueError("Please provide the number of folds for K-Fold training")
 
         # Data set initialization
-        dataset = SegTrainDataset(os.path.join(dataset_path, 'train'))
+        dataset = SegTrainDataset(os.path.join(dataset_path, 'train'), transforms=transforms)
         print(f"Train Dataset Size: {len(dataset)}")
     
         # K-Fold Training
@@ -255,8 +261,8 @@ def main(dataset_path, checkpoint_path, files_path, args):
         print("Starting Normal Training...")
 
         # Data set initialization
-        train_dataset = SegTrainDataset(os.path.join(dataset_path, 'train'))
-        valid_dataset = SegTrainDataset(os.path.join(dataset_path, 'valid'))
+        train_dataset = SegTrainDataset(os.path.join(dataset_path, 'train'), transforms=transforms)
+        valid_dataset = SegTrainDataset(os.path.join(dataset_path, 'valid'), transforms=transforms)
 
         print(f"Train Dataset Size: {len(train_dataset)}")
         print(f"Validation Dataset Size: {len(valid_dataset)}")
@@ -307,9 +313,14 @@ if __name__ == "__main__":
     dataset_path = args.dataset_path
     if not os.path.exists(dataset_path):
         raise FileNotFoundError(f"Dataset path {dataset_path} does not exist. Please provide a valid dataset path.")
+    
+    transforms = T.Compose([
+        T.ToPILImage(),
+        T.Resize((512, 512)),
+    ])
 
     if args.epochs and args.batch_size and args.lr:
-        main(dataset_path, checkpoint_path, files_path, args)
+        main(dataset_path, checkpoint_path, files_path, args, transforms=transforms)
     else:
         print("Please provide all the required arguments")
         parser.print_help()
@@ -317,4 +328,4 @@ if __name__ == "__main__":
 
 # python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --epochs 10 --batch_size 4 --lr 1e-4 --training_type normal
 
-# python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --epochs 10 --batch_size 4 --lr 1e-4 --training_type k_fold --folds 2
+# python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_ds --epochs 200 --batch_size 8 --lr 2e-4 --training_type k_fold --folds 5

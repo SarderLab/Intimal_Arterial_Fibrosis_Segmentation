@@ -40,6 +40,10 @@ class SegTrainDataset(Dataset):
         mask = mask / 255.0
         mask = np.expand_dims(mask, axis=-1)
 
+        if self.transforms:
+            image = self.transforms(image)
+            mask = self.transforms(mask)
+
         image = self.totensor(image)
         mask = self.totensor(mask)
         return image, mask, image_name
@@ -68,6 +72,9 @@ class SegDataset(Dataset):
         image = cv2.imread(image_path, cv2.IMREAD_COLOR)
         image = cv2.resize(image, (SegDataset.WIDTH, SegDataset.HEIGHT), interpolation = cv2.INTER_AREA)
         image = image / 255.0
+
+        if self.transforms:
+            image = self.transforms(image)
 
         image = self.totensor(image)
         return image, image_name
