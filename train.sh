@@ -33,7 +33,6 @@ USER=anish.tatke
 # Add the name of project
 PROJECT=fsgs_seg
 
-module load conda
 conda activate MestC
  
 CUDA_LAUNCH_BLOCKING=0
