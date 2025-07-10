@@ -9,9 +9,12 @@
 #SBATCH --partition=hpg-turin
 #SBATCH --gpus=1
 
-#SBATCH --output=logs/train_%j.out
-#SBATCH --error=logs/train_%j.err
-#SBATCH --job-name="crescent_seg"
+#SBATCH --output=logs/train_%x_%j.out
+
+#SBATCH --mail-type=END,FAIL
+#SBATCH --mail-user=anish.tatke@ufl.edu.com
+
+#SBATCH --job-name="fsgs_seg"
 echo  "SLURM_JOBID="$SLURM_JOBID
 echo "SLURM_JOB_NODELIST="$SLURM_JOB_NODELIST
 echo "SLURM_NNODES="$SLURM_NNODEs
@@ -28,7 +31,7 @@ date
 USER=anish.tatke
 
 # Add the name of project
-PROJECT=crescent_seg
+PROJECT=fsgs_seg
 
 module load conda
 conda activate MestC
@@ -36,4 +39,4 @@ conda activate MestC
 CUDA_LAUNCH_BLOCKING=0
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
  
-python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_ds --epochs 250 --batch_size 8 --lr 2e-4 --training_type k_fold --folds 5
+python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_ds --epochs 300 --batch_size 16 --lr 2e-4 --training_type k_fold --folds 5

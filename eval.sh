@@ -8,8 +8,7 @@
 #SBATCH --partition=hpg-turin
 #SBATCH --gpus=1
 
-#SBATCH --output=logs/eval_%j.out
-#SBATCH --error=logs/eval_%j.err
+#SBATCH --output=logs/eval_%x_%j.out
 
 #SBATCH --job-name="mestc_seg"
 echo  "SLURM_JOBID="$SLURM_JOBID
@@ -36,4 +35,4 @@ conda activate MestC
 CUDA_LAUNCH_BLOCKING=0
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
-python3 evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --uid 87f81d20 --checkpoint_type loss --checkpoint_epoch 'best' -s
+python3 evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_ds --uid 418aa83e --checkpoint_type loss --checkpoint_epoch 'best' -s

@@ -30,8 +30,12 @@ def create_dir(path):
     if not os.path.exists(path):
         os.makedirs(path)
 
-def save_dataset(images, masks, resize_dims: tuple[int, int], save_dir, augmentations = []):
+def save_dataset(images, masks, resize_dims: tuple[int, int], save_dir, augmentations = None):
     print(f"Saving {len(images)} images and masks to {save_dir}")
+
+    if augmentations is None:
+        augmentations = []
+        
     for x, y in tqdm(zip(images, masks), total=len(images)):
         file = x.split('/')[-1]
         name = file.split('.')[0]
@@ -133,4 +137,6 @@ if __name__ == "__main__":
 # python dataset_creator.py --name dataset --path /orange/pinaki.sarder/anish.tatke/INTIMA/Anish/dataset/Donors_excluded_after_biospy --splits 0.8 0.1 0.1 --resize 800 800
 
 # python dataset_creator.py --name dataset --path /orange/pinaki.sarder/anish.tatke/INTIMA/Connie/dataset/All_slides --splits 0.9 0.1 --resize 915 915
+
+# python dataset_creator.py --name FSGS_v2 --path /orange/pinaki.sarder/Davy_Jones_Locker/Backup_Orange/lylybell.zhou/FSGS_v2 --splits 0.9 0.1 --resize 900 900
 

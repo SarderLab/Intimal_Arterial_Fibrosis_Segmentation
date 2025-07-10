@@ -101,16 +101,6 @@ def evaluate(model, epoch, dataset, device, set_type, test_set_path, method='bas
             accuracy, precision, recall, f1, jaccard = round(accuracy, 2), round(precision, 2), round(recall, 2), round(f1, 2), round(jaccard, 2)
             results.append([name, accuracy, precision, recall, f1, jaccard, dc])
 
-    scores = np.array([s[1:] for s in results if not (s[1] == 0 or s[2] == 0 or s[3] == 0 or s[4] == 0 or s[5] == 0 or s[6] == 0)])
-    mean_score = np.mean(scores, axis=0)
-    
-    print(f"\tAccuracy: {mean_score[0]:0.4f}")
-    print(f"\tPrecision: {mean_score[1]:0.4f}")
-    print(f"\tRecall: {mean_score[2]:0.4f}")
-    print(f"\tF1 score: {mean_score[3]:0.4f}")
-    print(f"\tJaccard/mIoU: {mean_score[4]:0.4f}")
-    print(f"\tAvg Dice Score: {mean_score[5]:0.4f}")
-
     if save:
         dataset_name = f"{set_type.lower()}_{dataset.uid}"
         saved_path = os.path.join(predictions_path, dataset_name)
@@ -122,5 +112,16 @@ def evaluate(model, epoch, dataset, device, set_type, test_set_path, method='bas
     file_path = results_path + f"{model._get_name()}{model.uid}_{set_type.lower()}_{epoch}_results.csv"
     df.to_csv(file_path)
     print(f"Results saved at {file_path}")
+
+    scores = np.array([s[1:] for s in results if not (s[1] == 0 or s[2] == 0 or s[3] == 0 or s[4] == 0 or s[5] == 0 or s[6] == 0)])
+    mean_score = np.mean(scores, axis=0)
+    print(mean_score)
+    
+    print(f"\tAccuracy: {mean_score[0]:0.4f}")
+    print(f"\tPrecision: {mean_score[1]:0.4f}")
+    print(f"\tRecall: {mean_score[2]:0.4f}")
+    print(f"\tF1 score: {mean_score[3]:0.4f}")
+    print(f"\tJaccard/mIoU: {mean_score[4]:0.4f}")
+    print(f"\tAvg Dice Score: {mean_score[5]:0.4f}")
 
     return time_taken, saved_path
