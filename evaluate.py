@@ -35,7 +35,7 @@ def get_model(uid, checkpoint_path, checkpoint_epoch, checkpoint_type):
     if checkpoint_epoch == 'best':
         checkpoint_epoch = max([int(epoch) for epoch in epochs])
     else:
-        if checkpoint_epoch not in epochs:
+        if int(checkpoint_epoch) not in epochs:
             raise ValueError(f"Checkpoint epoch {checkpoint_epoch} not found for model {model_name}. Available epochs: {epochs}")
     
     print(f"Loading {checkpoint_type} checkpoint for {model_name} at epoch {checkpoint_epoch}")
@@ -115,3 +115,5 @@ if __name__ == "__main__":
 # python evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --uid f69206e9 --checkpoint_type loss --checkpoint_epoch 3 -s
 
 # python3 evaluate.py --dataset_path /blue/pinaki.sarder/conniegao.usf/MESTSegmentation/MEST-C-Segmentation/whole_crescent --uid afdbbb8c --checkpoint_path /blue/pinaki.sarder/conniegao.usf/MESTSegmentation/MEST-C-Segmentation/checkpoints --checkpoint_type accuracy --checkpoint_epoch 'best' -s
+
+# python3 evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/FSGS_v2 --uid 8e0f7e5d --checkpoint_type loss --checkpoint_epoch 'best' -s 
