@@ -80,6 +80,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset_path", type=str, help="Path to the dataset", required=False, default="dataset/")
     parser.add_argument("--uid", type=str, help="Unique ID for model", required=True)
+    parser.add_argument("--checkpoint_path", type=str, help="Path to the checkpoint directory", required=False, default="./checkpoints/")
     parser.add_argument("--checkpoint_type", type=str, help="Type of checkpoint to load", required=False, default=None, choices=['loss', 'accuracy', 'adc'])
     parser.add_argument("--checkpoint_epoch", type=str, help="Epoch number of the checkpoint to load", required=False, default='best')
     parser.add_argument("-s", "--save_predictions", action='store_true', help="Save predictions to disk", default=True)
@@ -92,7 +93,7 @@ if __name__ == "__main__":
     np.random.seed(seed)
     torch.manual_seed(seed)
 
-    checkpoint_path = "./checkpoints/"
+    checkpoint_path = args.checkpoint_path
     results_path = "./results/"
 
     if not os.path.exists(checkpoint_path):
@@ -112,3 +113,5 @@ if __name__ == "__main__":
     main(args, test_set_path, checkpoint_path, results_path, method)
 
 # python evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --uid f69206e9 --checkpoint_type loss --checkpoint_epoch 3 -s
+
+# python3 evaluate.py --dataset_path /blue/pinaki.sarder/conniegao.usf/MESTSegmentation/MEST-C-Segmentation/whole_crescent --uid afdbbb8c --checkpoint_path /blue/pinaki.sarder/conniegao.usf/MESTSegmentation/MEST-C-Segmentation/checkpoints --checkpoint_type accuracy --checkpoint_epoch 'best' -s
