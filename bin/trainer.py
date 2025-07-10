@@ -115,7 +115,6 @@ def evaluate(model, epoch, dataset, device, set_type, test_set_path, method='bas
 
     scores = np.array([s[1:] for s in results if not (s[1] == 0 or s[2] == 0 or s[3] == 0 or s[4] == 0 or s[5] == 0 or s[6] == 0)])
     mean_score = np.mean(scores, axis=0)
-    print(mean_score)
     
     print(f"\tAccuracy: {mean_score[0]:0.4f}")
     print(f"\tPrecision: {mean_score[1]:0.4f}")
