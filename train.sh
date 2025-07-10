@@ -14,7 +14,7 @@
 #SBATCH --mail-type=END,FAIL
 #SBATCH --mail-user=anish.tatke@ufl.edu.com
 
-#SBATCH --job-name="fsgs_seg"
+#SBATCH --job-name="cresent_segmentation"
 echo  "SLURM_JOBID="$SLURM_JOBID
 echo "SLURM_JOB_NODELIST="$SLURM_JOB_NODELIST
 echo "SLURM_NNODES="$SLURM_NNODEs
@@ -31,11 +31,11 @@ date
 USER=anish.tatke
 
 # Add the name of project
-PROJECT=fsgs_seg
+PROJECT=cresent_segmentation
 
 conda activate MestC
  
 CUDA_LAUNCH_BLOCKING=0
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
  
-python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_ds --epochs 300 --batch_size 16 --lr 2e-4 --training_type k_fold --folds 5
+python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_v2 --epochs 250 --batch_size 8 --lr 2e-4 --training_type k_fold --folds 5

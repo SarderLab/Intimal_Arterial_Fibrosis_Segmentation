@@ -329,3 +329,5 @@ if __name__ == "__main__":
 # python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --epochs 10 --batch_size 4 --lr 1e-4 --training_type normal
 
 # python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_ds --epochs 200 --batch_size 8 --lr 2e-4 --training_type k_fold --folds 5
+
+# python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_v2 --epochs 250 --batch_size 8 --lr 2e-4 --training_type k_fold --folds 5

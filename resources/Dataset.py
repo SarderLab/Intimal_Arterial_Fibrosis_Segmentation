@@ -6,9 +6,6 @@ from torchvision import transforms as T
 from torch.utils.data import Dataset
 
 class SegTrainDataset(Dataset):
-    WIDTH = 800
-    HEIGHT = 800
-
     def __init__(self, path, transforms=None) -> None:
         self.uid = uuid.uuid4().hex[:8]
         self.path = path
@@ -32,11 +29,9 @@ class SegTrainDataset(Dataset):
         mask_path = os.path.join(self.mask_dir, image_name)
 
         image = cv2.imread(image_path, cv2.IMREAD_COLOR)
-        image = cv2.resize(image, (SegTrainDataset.WIDTH, SegTrainDataset.HEIGHT), interpolation = cv2.INTER_AREA)
         image = image / 255.0
 
         mask = cv2.imread(mask_path, cv2.IMREAD_GRAYSCALE)
-        mask = cv2.resize(mask, (SegTrainDataset.WIDTH, SegTrainDataset.HEIGHT), interpolation = cv2.INTER_AREA)
         mask = mask / 255.0
         mask = np.expand_dims(mask, axis=-1)
 

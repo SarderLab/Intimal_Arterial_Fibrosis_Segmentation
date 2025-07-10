@@ -136,7 +136,7 @@ if __name__ == "__main__":
 
 # python dataset_creator.py --name dataset --path /orange/pinaki.sarder/anish.tatke/INTIMA/Anish/dataset/Donors_excluded_after_biospy --splits 0.8 0.1 0.1 --resize 800 800
 
-# python dataset_creator.py --name dataset --path /orange/pinaki.sarder/anish.tatke/INTIMA/Connie/dataset/All_slides --splits 0.9 0.1 --resize 915 915
+# python dataset_creator.py --name cresent_v2 --path /orange/pinaki.sarder/Davy_Jones_Locker/Backup_Orange/conniegao.usf/whole_glom/dataset/All_slides --splits 0.9 0.1 --resize 512 512
 
 # python dataset_creator.py --name FSGS_v2 --path /orange/pinaki.sarder/Davy_Jones_Locker/Backup_Orange/lylybell.zhou/FSGS_v2 --splits 0.9 0.1 --resize 900 900
 
