@@ -49,7 +49,7 @@ def get_model(uid, checkpoint_path, checkpoint_epoch, checkpoint_type):
     return unet, optim, metrics
 
 
-def main(args, test_set_path, checkpoint_path, results_path, method):
+def main(args, test_set_path, checkpoint_path, results_path, method, transforms = None):
 
     # Print the arguments
     print_args(args)
@@ -59,7 +59,7 @@ def main(args, test_set_path, checkpoint_path, results_path, method):
     print('Device Type:', device)    
 
     # Get the Dataset
-    dataset = SegTrainDataset(test_set_path)
+    dataset = SegTrainDataset(test_set_path, transforms=transforms)
     print(f"Test Set Size {len(dataset)}")
 
     save_predictions = args.save_predictions
@@ -108,12 +108,17 @@ if __name__ == "__main__":
     test_set_path = os.path.join(dataset_path, 'test')
     if not os.path.exists(test_set_path):
         raise FileNotFoundError(f"Test set path {test_set_path} does not exist. Please provide a valid dataset path.")
+    
+    transforms = T.Compose([
+        T.ToPILImage(),
+        T.Resize((512, 512)),
+    ])
 
     method = 'basic'
     main(args, test_set_path, checkpoint_path, results_path, method)
 
 # python evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --uid f69206e9 --checkpoint_type loss --checkpoint_epoch 3 -s
 
-# python3 evaluate.py --dataset_path /blue/pinaki.sarder/conniegao.usf/MESTSegmentation/MEST-C-Segmentation/whole_crescent --uid afdbbb8c --checkpoint_path /blue/pinaki.sarder/conniegao.usf/MESTSegmentation/MEST-C-Segmentation/checkpoints --checkpoint_type accuracy --checkpoint_epoch 'best' -s
+# python3 evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_v2 --uid caf77b8d --checkpoint_type loss --checkpoint_epoch 'best' -s
 
 # python3 evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/FSGS_v2 --uid 8e0f7e5d --checkpoint_type loss --checkpoint_epoch 'best' -s 
