@@ -173,10 +173,14 @@ def visualize(dataset, method, save_path, set_type = 'Test', dataset_path="./dat
 # Saving predictions
 def save_logit(logit, name, dataset, predictions_path, set_type=''):
     path = os.path.join(predictions_path, f"{set_type.lower()}_{dataset.uid}")
+    resize_dims = tuple(int(x) for x in name.split('.')[0].split('_')[-2:])
+
     logit = logit.cpu().detach().numpy()
     logit = logit * 255
     logit = logit.astype(np.uint8)
     logit = logit.reshape(logit.shape[2], logit.shape[3])
+    logit = cv2.resize(logit, resize_dims, interpolation=cv2.INTER_AREA)
+
     
     if not os.path.exists(path):
         create_dir(path)
@@ -300,9 +304,12 @@ def generate_overlays(path, dataset_name):
     try:
         for file in image_list:
             image = cv2.imread(os.path.join(path, 'images', file), cv2.IMREAD_COLOR)
-            image = cv2.resize(image, (SegTrainDataset.WIDTH, SegTrainDataset.HEIGHT), interpolation = cv2.INTER_AREA)
             pred = cv2.imread(os.path.join(path, 'predictions', dataset_name, file), cv2.IMREAD_GRAYSCALE)
-            pred = cv2.resize(pred, (SegTrainDataset.WIDTH, SegTrainDataset.HEIGHT), interpolation = cv2.INTER_AREA)
+            if image.shape[:2] != pred.shape[:2]:
+                # If the shapes do not match, skip this file
+                print(image.shape, pred.shape)
+                print(f"Image and prediction shape mismatch for {file}. Skipping...")
+                continue
 
             overlay = create_overlay(image, pred)
             cv2.imwrite(os.path.join(path, 'overlays', dataset_name, file), overlay)
