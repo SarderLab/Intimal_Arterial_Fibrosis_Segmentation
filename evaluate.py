@@ -115,7 +115,7 @@ if __name__ == "__main__":
     ])
 
     method = 'basic'
-    main(args, test_set_path, checkpoint_path, results_path, method)
+    main(args, test_set_path, checkpoint_path, results_path, method, transforms)
 
 # python evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --uid f69206e9 --checkpoint_type loss --checkpoint_epoch 3 -s
 
