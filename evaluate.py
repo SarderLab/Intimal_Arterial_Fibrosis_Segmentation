@@ -115,10 +115,16 @@ if __name__ == "__main__":
     ])
 
     method = 'basic'
+
+    transforms = T.Compose([
+        T.ToPILImage(),
+        T.Resize((512, 512)),
+    ])
+
     main(args, test_set_path, checkpoint_path, results_path, method, transforms)
 
 # python evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --uid f69206e9 --checkpoint_type loss --checkpoint_epoch 3 -s
 
-# python3 evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_v2 --uid caf77b8d --checkpoint_type loss --checkpoint_epoch 'best' -s
+# python3 evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_ds --uid caf77b8d --checkpoint_type loss --checkpoint_epoch 'best' -s
 
 # python3 evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/FSGS_v2 --uid 8e0f7e5d --checkpoint_type loss --checkpoint_epoch 'best' -s 

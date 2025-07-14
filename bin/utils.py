@@ -173,10 +173,14 @@ def visualize(dataset, method, save_path, set_type = 'Test', dataset_path="./dat
 # Saving predictions
 def save_logit(logit, name, dataset, predictions_path, set_type=''):
     path = os.path.join(predictions_path, f"{set_type.lower()}_{dataset.uid}")
+    resize_dims = tuple(int(x) for x in name.split('.')[0].split('_')[-2:])
+
     logit = logit.cpu().detach().numpy()
     logit = logit * 255
     logit = logit.astype(np.uint8)
     logit = logit.reshape(logit.shape[2], logit.shape[3])
+    logit = cv2.resize(logit, resize_dims, interpolation=cv2.INTER_AREA)
+
     
     if not os.path.exists(path):
         create_dir(path)
