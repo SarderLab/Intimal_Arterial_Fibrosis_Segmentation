@@ -38,4 +38,6 @@ conda activate MestC
 CUDA_LAUNCH_BLOCKING=0
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
  
-python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_v2 --epochs 250 --batch_size 8 --lr 2e-4 --training_type k_fold --folds 5
+python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_ds --epochs 300 --batch_size 8 --lr 2e-4 --training_type k_fold --folds 5
+
+# python train.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/FSGS_ds --epochs 300 --batch_size 8 --lr 1e-4 --training_type k_fold --folds 5
