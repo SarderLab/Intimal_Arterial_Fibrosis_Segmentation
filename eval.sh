@@ -35,4 +35,4 @@ conda activate MestC
 CUDA_LAUNCH_BLOCKING=0
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
-python3 evaluate.py --dataset_path /blue/pinaki.sarder/conniegao.usf/MESTSegmentation/MEST-C-Segmentation/whole_crescent --uid afdbbb8c --checkpoint_path /blue/pinaki.sarder/conniegao.usf/MESTSegmentation/MEST-C-Segmentation/checkpoints --checkpoint_type accuracy --checkpoint_epoch 'best' -s
+python3 evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_v2 --uid caf77b8d --checkpoint_type loss --checkpoint_epoch 'best' -s
