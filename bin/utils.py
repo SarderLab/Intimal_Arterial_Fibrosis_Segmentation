@@ -300,9 +300,11 @@ def generate_overlays(path, dataset_name):
     try:
         for file in image_list:
             image = cv2.imread(os.path.join(path, 'images', file), cv2.IMREAD_COLOR)
-            image = cv2.resize(image, (SegTrainDataset.WIDTH, SegTrainDataset.HEIGHT), interpolation = cv2.INTER_AREA)
             pred = cv2.imread(os.path.join(path, 'predictions', dataset_name, file), cv2.IMREAD_GRAYSCALE)
-            pred = cv2.resize(pred, (SegTrainDataset.WIDTH, SegTrainDataset.HEIGHT), interpolation = cv2.INTER_AREA)
+            if image.shape[:2] != pred.shape[:2]:
+                # If the shapes do not match, skip this file
+                print(f"Image and prediction shape mismatch for {file}. Skipping...")
+                continue
 
             overlay = create_overlay(image, pred)
             cv2.imwrite(os.path.join(path, 'overlays', dataset_name, file), overlay)

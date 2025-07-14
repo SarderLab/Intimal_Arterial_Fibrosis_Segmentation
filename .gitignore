@@ -2,6 +2,7 @@ dataset/
 cresent_ds/
 cresent_v2/
 FSGS_v2/
+FSGS_ds/
 results/
 files/
 checkpoints/
