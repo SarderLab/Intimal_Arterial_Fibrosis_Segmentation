@@ -108,12 +108,19 @@ if __name__ == "__main__":
     test_set_path = os.path.join(dataset_path, 'test')
     if not os.path.exists(test_set_path):
         raise FileNotFoundError(f"Test set path {test_set_path} does not exist. Please provide a valid dataset path.")
-
-    method = 'basic'
+    
     transforms = T.Compose([
         T.ToPILImage(),
         T.Resize((512, 512)),
     ])
+
+    method = 'basic'
+
+    transforms = T.Compose([
+        T.ToPILImage(),
+        T.Resize((512, 512)),
+    ])
+
     main(args, test_set_path, checkpoint_path, results_path, method, transforms)
 
 # python evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/dataset --uid f69206e9 --checkpoint_type loss --checkpoint_epoch 3 -s

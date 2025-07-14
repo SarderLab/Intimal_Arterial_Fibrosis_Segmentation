@@ -307,7 +307,6 @@ def generate_overlays(path, dataset_name):
             pred = cv2.imread(os.path.join(path, 'predictions', dataset_name, file), cv2.IMREAD_GRAYSCALE)
             if image.shape[:2] != pred.shape[:2]:
                 # If the shapes do not match, skip this file
-                print(image.shape, pred.shape)
                 print(f"Image and prediction shape mismatch for {file}. Skipping...")
                 continue
 
