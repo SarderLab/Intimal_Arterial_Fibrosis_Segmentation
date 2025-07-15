@@ -13,6 +13,7 @@ from bin.utils import create_dir, get_metrics, save_checkpoint, plot_performance
 from bin.trainer import train, validate
 from resources.Models import UNETWithAttention
 from resources.Dataset import SegTrainDataset
+from resources.Losses import UnifiedFocalLoss
 from torch.utils.data import DataLoader, SubsetRandomSampler
 from sklearn.model_selection import KFold
 
@@ -228,9 +229,9 @@ def main(dataset_path, checkpoint_path, files_path, args, transforms=None):
     print('Device Type:', device)
 
     # Loss Function
-    bce = nn.BCEWithLogitsLoss()
+    loss = UnifiedFocalLoss(delta=0.6, gamma=0.7, lmbda=0.5)
     def loss_fn(logits, masks):
-        return bce(logits, masks)
+        return loss(logits, masks)
 
     if args.training_type == 'k_fold':
         print("Starting K-Fold Training...")

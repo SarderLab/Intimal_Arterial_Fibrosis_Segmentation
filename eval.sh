@@ -35,5 +35,4 @@ conda activate MestC
 CUDA_LAUNCH_BLOCKING=0
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
-python3 evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/FSGS_ds --uid 2084917f --checkpoint_type loss --checkpoint_epoch 'best' -s
-
+python3 evaluate.py --dataset_path /home/anish.tatke/blue-group/anish.tatke/MestC_Segmentation/cresent_ds --uid af59c7aa --checkpoint_type adc --checkpoint_epoch 'best' -s

@@ -1,10 +1,11 @@
-import torch
-import matplotlib.pyplot as plt
 import os
-import numpy as np
 import cv2
-from skimage import filters
+import torch
 import shutil
+import numpy as np
+import matplotlib.pyplot as plt
+
+from skimage import filters
 from resources.Dataset import SegTrainDataset
 
 # Model saving, loading and keeping best models
@@ -318,6 +319,10 @@ def generate_overlays(path, dataset_name):
         print(f"Error generating overlays: {e}")
 
 def create_overlay(image, mask, alpha=0.5):
+    """
+    Create an overlay of the mask on the image.
+    """
+
     # Ensure mask is binary (0 or 255)
     if mask.max() > 1:
         mask_bin = (mask > 127).astype(np.uint8)
