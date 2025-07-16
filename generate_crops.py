@@ -32,6 +32,7 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
 
     box_coords = []
     create_dir(os.path.join(dataset_dir, folder_name))
+    total_polygons = 0
 
     with open(csv_path, newline='') as csvfile:
         reader = csv.DictReader(csvfile)
@@ -80,7 +81,7 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
                     except ValueError as e:
                         print(f"Error processing {item_name}: {e}")
                         continue
-
+                total_polygons += len(polygons)
                 if not polygon_found:
                     print(f"No polygon annotation found for either name '{', '.join(polgon_annotations)}' for item {item_name}. Skipping...")
                     continue
@@ -88,6 +89,8 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
                 if not polygons:
                     print(f"No polygon found for item {item_name}. Skipping...")
                     continue
+
+                print(f"Found {len(polygons)} polygons for item {item_name}.")
 
                 point_elements = get_annotation_elements(gc, annotation_id_point)
                 points = process_point_annotation_elements(point_elements)
@@ -117,6 +120,8 @@ def process_csv_and_generate_crops(gc, csv_path: str, folder_name: str, wsi_dir:
 
             except ValueError as e:
                 print(f"Error processing {item_name}: {e}")
+
+    print(f"Total polygons processed: {total_polygons}")
 
     # Write box coordinates to CSV
     print(f"Processed and cropped {len(box_coords)} images.")

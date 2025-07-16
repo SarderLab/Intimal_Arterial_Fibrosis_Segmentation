@@ -6,8 +6,10 @@ FSGS_ds/
 results/
 files/
 checkpoints/
+notebooks/
 logs/
 public/
+notebooks/*.ipynb
 
 # Ignore Python bytecode files
 *.pyc
