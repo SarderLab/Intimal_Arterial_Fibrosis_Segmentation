@@ -1,21 +1,23 @@
-import torch
-import matplotlib.pyplot as plt
 import os
-import numpy as np
 import cv2
-from skimage import filters
+import torch
 import shutil
+import numpy as np
+import matplotlib.pyplot as plt
+
+from skimage import filters
+from resources.Dataset import SegTrainDataset
 
 # Model saving, loading and keeping best models
-def keep_best_models(model_name, best_models, dirt='checkpoints/'):
-    model_path = os.path.join(dirt, model_name)
+def keep_best_models(model_name, best_models, checkpoint_path='checkpoints/'):
+    model_path = os.path.join(checkpoint_path, model_name)
     for key, val in best_models.items():
         for cp in os.listdir(model_path):
             if key in cp and str(val) not in cp:
                 os.remove(os.path.join(model_path, cp))
 
-def save_checkpoint(epoch, model, optim, val=None, metrics = None, dirt='checkpoints/'):
-    file_dir = dirt + f"{model._get_name()}{model.uid}/"
+def save_checkpoint(epoch, model, optim, val=None, metrics = None, checkpoint_path='checkpoints/'):
+    file_dir = checkpoint_path + f"{model._get_name()}{model.uid}/"
     if not os.path.exists(file_dir):
         create_dir(file_dir)    
     file_path = file_dir + f"best_model_by_{val}_{epoch}.pth" if val else file_dir + f"model_at_{epoch}.pth"
@@ -38,8 +40,8 @@ def save_checkpoint(epoch, model, optim, val=None, metrics = None, dirt='checkpo
     else:
         print(f"Saved model at {file_path} at {epoch}.")
 
-def load_checkpoint(model, optimizer, epoch, val=None, dirt='checkpoints/'):
-    file_path = dirt + f"{model._get_name()}{model.uid}/"
+def load_checkpoint(model, optimizer, epoch, val=None, checkpoint_path='checkpoints/'):
+    file_path = checkpoint_path + f"{model._get_name()}{model.uid}/"
     file_path += f"best_model_by_{val}_{epoch}.pth" if val else f"model_at_{epoch}.pth"
     checkpoint = torch.load(file_path)
     model.load_state_dict(checkpoint['model_state_dict'])
@@ -52,10 +54,10 @@ def load_checkpoint(model, optimizer, epoch, val=None, dirt='checkpoints/'):
     else:
         return model, optimizer
     
-def load_checkpoint_from_uid(model, optimizer, uid, epoch, val=None, dirt='checkpoints/'):
-    file_path = os.path.join(dirt, f"{model._get_name()}{uid}/")
+def load_checkpoint_from_uid(model, optimizer, uid, epoch, val=None, checkpoint_path='checkpoints/'):
+    file_path = os.path.join(checkpoint_path, f"{model._get_name()}{uid}/")
     file_path += f"best_model_by_{val}_{epoch}.pth" if val else f"model_at_{epoch}.pth"
-    checkpoint = torch.load(file_path)
+    checkpoint = torch.load(file_path, weights_only=False)
     model.load_state_dict(checkpoint['model_state_dict'])
     optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
     print(f"Model loaded from {file_path}")
@@ -68,13 +70,33 @@ def load_checkpoint_from_uid(model, optimizer, uid, epoch, val=None, dirt='check
         return model, optimizer, None
 
 # Metrics saving, loading and plotting
-def load_metrics(model, epoch, val=None, dirt='checkpoints/'):
-    file_path = dirt + f"{model._get_name()}{model.uid}/"
+def load_metrics(model, epoch, val=None, checkpoint_path='checkpoints/'):
+    file_path = checkpoint_path + f"{model._get_name()}{model.uid}/"
     file_path += f"model_by_{val}_{epoch}.pth" if val else f"model_at_{epoch}.pth"
     checkpoint = torch.load(file_path)
     metrics = checkpoint['metrics']
     return metrics
-    
+
+def plot_singlemodel_performance(main_losses, main_accs, main_adcs, plot_name, files_path):
+    # Plot main model metrics
+    fig, ax = plt.subplots(3, 1, figsize=(15, 5))
+    ax[0].plot(main_losses, label='Loss')
+    ax[0].set_title('Main Model Loss')
+    ax[0].set_xlabel('Epoch')
+    ax[0].set_ylabel('Loss')
+    ax[0].legend()
+    ax[1].plot(main_accs, label='Accuracy')
+    ax[1].set_title('Main Model Accuracy')
+    ax[1].set_xlabel('Epoch')
+    ax[1].set_ylabel('Accuracy')
+    ax[1].legend()
+    ax[2].plot(main_adcs, label='Average Dice Score[ADC]')
+    ax[2].set_title('Main Model ADC')
+    ax[2].set_xlabel('Epoch')
+    ax[2].set_ylabel('ADC')
+    ax[2].legend()
+    plt.savefig(os.path.join(files_path, f"{plot_name}"))
+
 def plot_performance(td, vd, file_path, file_name):
     if not td.keys() == vd.keys():
         raise KeyError(f"Keys Mismatch")
@@ -150,12 +172,16 @@ def visualize(dataset, method, save_path, set_type = 'Test', dataset_path="./dat
         ax[2].imshow(pred, cmap='gray')
 
 # Saving predictions
-def save_logit(logit, name, dataset, set_type='', dirt = "./predictions/"):
-    path = os.path.join(dirt, f"{set_type.lower()}_{dataset.uid}")
+def save_logit(logit, name, dataset, predictions_path, set_type=''):
+    path = os.path.join(predictions_path, f"{set_type.lower()}_{dataset.uid}")
+    resize_dims = tuple(int(x) for x in name.split('.')[0].split('_')[-2:])
+
     logit = logit.cpu().detach().numpy()
     logit = logit * 255
     logit = logit.astype(np.uint8)
     logit = logit.reshape(logit.shape[2], logit.shape[3])
+    logit = cv2.resize(logit, resize_dims, interpolation=cv2.INTER_AREA)
+
     
     if not os.path.exists(path):
         create_dir(path)
@@ -230,7 +256,7 @@ def clear_dir(path, uid=None):
                     os.remove(file_path)
                 shutil.rmtree(file_path)
                 
-def create_dir(path):
+def create_dir(path: str):
     if not os.path.exists(path):
         os.makedirs(path, exist_ok=True)
 
@@ -262,3 +288,54 @@ def reset_weights(m):
 def clear_variables(*args):
     for arg in args:
         del arg
+
+def print_args(args):
+    print("Arguments:")
+    for arg in vars(args):
+        print(f"{arg}: {getattr(args, arg)}")
+
+def generate_overlays(path, dataset_name):
+    create_dir(os.path.join(path, 'overlays'))
+    if len(os.listdir(os.path.join(path, 'images'))) != len(os.listdir(os.path.join(path, 'predictions', dataset_name))):
+        print("Images and predictions count mismatch. Skipping overlay generation...")
+        return
+    
+    create_dir(os.path.join(path, 'overlays', dataset_name))
+    image_list = os.listdir(os.path.join(path, 'images'))
+    try:
+        for file in image_list:
+            image = cv2.imread(os.path.join(path, 'images', file), cv2.IMREAD_COLOR)
+            pred = cv2.imread(os.path.join(path, 'predictions', dataset_name, file), cv2.IMREAD_GRAYSCALE)
+            if image.shape[:2] != pred.shape[:2]:
+                # If the shapes do not match, skip this file
+                print(f"Image and prediction shape mismatch for {file}. Skipping...")
+                continue
+
+            overlay = create_overlay(image, pred)
+            cv2.imwrite(os.path.join(path, 'overlays', dataset_name, file), overlay)
+        print(f"Overlays generated at {os.path.join(path, 'overlays', dataset_name)}")
+
+    except Exception as e:
+        print(f"Error generating overlays: {e}")
+
+def create_overlay(image, mask, alpha=0.5):
+    """
+    Create an overlay of the mask on the image.
+    """
+
+    # Ensure mask is binary (0 or 255)
+    if mask.max() > 1:
+        mask_bin = (mask > 127).astype(np.uint8)
+    else:
+        mask_bin = mask.astype(np.uint8)
+
+    # Create a red mask
+    red_mask = np.zeros_like(image)
+    red_mask[..., 2] = 255  # OpenCV uses BGR, so channel 2 is red
+
+    # Apply the binary mask to the red mask
+    red_mask = cv2.bitwise_and(red_mask, red_mask, mask=mask_bin)
+
+    # Overlay the red mask on the image
+    overlay = cv2.addWeighted(image, 1 - alpha, red_mask, alpha, 0)
+    return overlay

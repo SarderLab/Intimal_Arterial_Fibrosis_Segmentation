@@ -5,7 +5,18 @@ files/
 checkpoints/
 logs/
 public/
+run.txt
+notebooks/
+notebooks/*.ipynb
+
+# Ignore Python bytecode files
+*.pyc
+*.pyo
+*.pyd
+# Ignore Python cache directories
+.ipynb_checkpoints/
 
 __pycache__/
 
-run.txt
+# Ignore EDA
+eda.py

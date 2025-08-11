@@ -6,8 +6,9 @@ import torch.nn.functional as F
 import pandas as pd
 import cv2
 
-from bin.utils import get_pred, calc_dice, calculate_metrics, save_logit
-from tqdm.notebook import tqdm
+from bin.utils import get_pred, calc_dice, calculate_metrics, generate_overlays, save_logit, create_dir
+
+from tqdm import tqdm
 
 
 # Function to train a model on given dataloader
@@ -73,7 +74,10 @@ def validate(epoch, model, loader, loss_fn, optim, num_epochs, device, method = 
     return running_loss, accuracy.cpu().item(), adc
 
 # Function to evaluate a certain dataset of images and masks
-def evaluate(model, epoch, dataset, device, set_type='', method='basic', save=False, dirt = './results/'):
+def evaluate(model, epoch, dataset, device, set_type, test_set_path, method='basic', save=False, results_path='./results/'):
+    predictions_path = os.path.join(test_set_path, 'predictions')
+    create_dir(predictions_path)
+
     results = []
     time_taken = []
     saved_path = None
@@ -88,7 +92,7 @@ def evaluate(model, epoch, dataset, device, set_type='', method='basic', save=Fa
             time_taken.append(time.time() - st)
             pred = get_pred(logit, method)
             if save:
-                saved_path = save_logit(pred, name, dataset, set_type)
+                saved_path = save_logit(pred, name, dataset, predictions_path, set_type)
                 
             mask = mask.long()
             
@@ -96,6 +100,18 @@ def evaluate(model, epoch, dataset, device, set_type='', method='basic', save=Fa
             accuracy, precision, recall, f1, jaccard = calculate_metrics(mask, pred)
             accuracy, precision, recall, f1, jaccard = round(accuracy, 2), round(precision, 2), round(recall, 2), round(f1, 2), round(jaccard, 2)
             results.append([name, accuracy, precision, recall, f1, jaccard, dc])
+
+    if save:
+        dataset_name = f"{set_type.lower()}_{dataset.uid}"
+        saved_path = os.path.join(predictions_path, dataset_name)
+
+        generate_overlays(test_set_path, dataset_name)
+        print(f"Predictions saved at {saved_path}")
+        
+    df = pd.DataFrame(results, columns = ['Name', 'Accuracy', 'Precision', 'Recall', 'F1 Score', 'Jaccard Score/IoU', 'Dice Score'])
+    file_path = results_path + f"{model._get_name()}{model.uid}_{set_type.lower()}_{epoch}_results.csv"
+    df.to_csv(file_path)
+    print(f"Results saved at {file_path}")
 
     scores = np.array([s[1:] for s in results if not (s[1] == 0 or s[2] == 0 or s[3] == 0 or s[4] == 0 or s[5] == 0 or s[6] == 0)])
     mean_score = np.mean(scores, axis=0)
@@ -106,14 +122,5 @@ def evaluate(model, epoch, dataset, device, set_type='', method='basic', save=Fa
     print(f"\tF1 score: {mean_score[3]:0.4f}")
     print(f"\tJaccard/mIoU: {mean_score[4]:0.4f}")
     print(f"\tAvg Dice Score: {mean_score[5]:0.4f}")
-
-    if save:
-        saved_path = os.path.join('./predictions/', f"{set_type.lower()}_{dataset.uid}")
-        print(f"Predictions saved at {saved_path}")
-        
-    df = pd.DataFrame(results, columns = ['Name', 'Accuracy', 'Precision', 'Recall', 'F1 Score', 'Jaccard Score/IoU', 'Dice Score'])
-    file_path = dirt + f"{model._get_name()}{model.uid}_{set_type.lower()}_{epoch}_results.csv"
-    df.to_csv(file_path)
-    print(f"Results saved at {file_path}")
 
     return time_taken, saved_path
