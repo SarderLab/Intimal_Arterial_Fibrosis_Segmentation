@@ -4,9 +4,10 @@ import pandas as pd
 import numpy as np
 import cv2
 import skimage.morphology as skm
+import re
 
 from sklearn.metrics import DistanceMetric
-from resources.Dataset import IntimaDataset
+from resources.Dataset import SegDataset
 
 
 # Function to evaluate the predictions and generate the results csv
@@ -19,41 +20,89 @@ def evaluate_csv(csv_path, feature_path, dataset_path):
         next(reader)
         data = list(reader)
         if os.path.exists(feature_path):
-            for item in os.listdir(feature_path):
                 for row in data:
-                    if item in row[0] and if_prediction_exists(pred_path, item, int(row[1])):
-                        idx += 1
-                        print(f"Processing item {item}...")
-                        pred, cropped_item_name = load_prediction(pred_path, item, int(row[1]))
-                        (x1, y1, x2, y2), compartment_id = get_featurefile_info(row, feature_path)
-                        intimal_area, luminal_area, is_mask_complete = get_intimal_area(pred, row, feature_path, compartment_id, child_radius_threshold = 20, parent_area_threshold = 3000)
-                        mean_thickness = calc_thickness(pred) if intimal_area else 0
-                        row.append(mean_thickness)
-                        luminal_radius = get_luminal_radius(luminal_area)
-                        stenosis_ratio = get_stenosis_area(intimal_area, luminal_area)
-                        row.append(stenosis_ratio)
-                        logs.append([idx, item, cropped_item_name, int(row[1]), x1, y1, x2, y2, compartment_id, luminal_area, luminal_radius, intimal_area if intimal_area else "N/A", mean_thickness, (luminal_radius + mean_thickness), is_mask_complete, stenosis_ratio])
-        else:
-            feature_path = None
-            for row in data:
-                item = str(row[0])
-                if if_prediction_exists(pred_path, item, int(row[1])):
+                    item = str(row[0])
                     idx += 1
-                    print(f"Processing item {item}...")
-                    pred, cropped_item_name = load_prediction(pred_path, item, int(row[1]))
-                    compartment_id = None
-                    intimal_area, luminal_area, is_mask_complete = get_intimal_area(pred, row, feature_path, compartment_id, child_radius_threshold = 20, parent_area_threshold = 3000)
-                    mean_thickness = calc_thickness(pred) if intimal_area else 0
-                    row.append(mean_thickness)
-                    luminal_radius = get_luminal_radius(luminal_area)
-                    stenosis_ratio = get_stenosis_area(intimal_area, luminal_area)
-                    row.append(stenosis_ratio)
-                    logs.append([idx, item, cropped_item_name, int(row[1]), luminal_area if luminal_area else "N/A", luminal_radius, intimal_area if intimal_area else "N/A", mean_thickness, (luminal_radius + mean_thickness), is_mask_complete, stenosis_ratio])           
-               
+                    if if_prediction_exists(pred_path, item, int(row[1])):
+                        if item in os.listdir(feature_path):
+                            print(f"Logic A: Processing item {item}...")
+                            (x1, y1, x2, y2), compartment_id = get_featurefile_info(row, feature_path)
+                            logs.append(process_single_item(row, item, pred_path, feature_path, compartment_id, idx))
+                        else:
+                            print(f"Logic B: Processing item {item}...")
+                            compartment_id = None
+                            logs.append(process_single_item(row, item, pred_path, feature_path, compartment_id, idx))
+                
     print(f"Total items found: {idx}")
-    log_df = pd.DataFrame(logs, columns=['Sr No', 'Slide Name', 'Cropped Artery Name', 'Cropped Artery Index', 'Luminal Area(pix2)', 'Luminal Radius(pix)', 'Intimal Area(pix2)', 'Average Intimal Thickness(pix)', 'Outer Boundary Intimal Thickness(pix)', 'isMaskComplete', 'Stenosis Ratio(%)'])
+    print(logs)
+    log_df = pd.DataFrame(logs, columns=['Sr No', 
+                                         'Slide Name', 
+                                         'Cropped Artery Name', 
+                                         'Cropped Artery Index', 
+                                         'Luminal Area(pix2)', 
+                                         'Luminal Radius(pix)', 
+                                         'Intimal Area(pix2)', 
+                                         'Average Intimal Thickness(pix)', 
+                                         'Outer Boundary Intimal Thickness(pix)', 
+                                         'isMaskComplete', 
+                                         'Stenosis Ratio(%)'])
     save_path = os.path.join(dataset_path, 'intimal_pipeline_results.csv')
     log_df.to_csv(save_path, index=False)
+    return save_path
+
+def process_single_item(row, item, pred_path, feature_path, compartment_id, idx):
+    pred, cropped_item_name = load_prediction(pred_path, item, int(row[1]))
+    intimal_area, luminal_area, is_mask_complete = get_intimal_area(pred, row, feature_path, compartment_id, child_radius_threshold = 20, parent_area_threshold = 3000)
+    mean_thickness = calc_thickness(pred) if intimal_area else 0
+    row.append(mean_thickness)
+    luminal_radius = get_luminal_radius(luminal_area)
+    stenosis_ratio = get_stenosis_area(intimal_area, luminal_area)
+    row.append(stenosis_ratio)
+    return [idx, 
+            item, 
+            clean_item_name(cropped_item_name), 
+            int(row[1]), 
+            luminal_area if luminal_area else "N/A", 
+            luminal_radius, 
+            intimal_area if intimal_area else "N/A", 
+            mean_thickness, 
+            (luminal_radius + mean_thickness), 
+            is_mask_complete, 
+            stenosis_ratio]
+
+# Function to get the intimal area
+def get_intimal_area(pred, row, feature_path, compartment_id, child_radius_threshold = 20, parent_area_threshold = 3000) -> tuple:
+    contour_img = pred.copy()
+    is_mask_complete = True
+    try:
+        contours, hierarchy = cv2.findContours(contour_img, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+        if len(contours) > 0:
+            hierarchy = hierarchy[0]
+            areas = np.array([cv2.contourArea(cntr) for cntr in contours])
+            threshold_area = np.pi * (child_radius_threshold ** 2)
+
+            largest_area = np.max(areas)
+            largest_idx = np.argmax(areas)
+            inner_areas = np.array([area for area, hier in zip(areas, hierarchy) if hier[-1] == largest_idx and area > threshold_area]) 
+            if len(inner_areas) > 0:
+                luminal_area = np.max(inner_areas)
+                intimal_area = largest_area - luminal_area
+                return intimal_area, luminal_area, is_mask_complete
+            else:
+                intimal_area = sum([area for area, hier in zip(areas, hierarchy) if hier[-1] == -1 and area > parent_area_threshold])
+                luminal_area = get_luminal_area_from_feature_file(row, feature_path, compartment_id)
+                is_mask_complete = False
+                return intimal_area, luminal_area, is_mask_complete
+        else:
+            is_mask_complete = False
+            luminal_area = get_luminal_area_from_feature_file(row, feature_path, compartment_id)
+            return None, luminal_area, is_mask_complete
+    except Exception as e:
+        print(f"Error: {e}")
+
+def clean_item_name(item_name):
+    item_name = re.sub(r'_w\d+_h\d+', '', item_name)
+    return item_name
         
 # Function to get the stenosis area
 def get_stenosis_area(intimal_area, luminal_area):
@@ -110,50 +159,29 @@ def get_closest_compartment_id(distance_fn, df, xmin, ymin, xmax, ymax):
 
 # Function to check if the prediction exists
 def if_prediction_exists(pred_path, item_name, point_index):
-    if os.path.exists(os.path.join(pred_path, item_name.split('.')[0] + f"_point{point_index}_cropped.png")) or any([item_name.split('.')[0] in item for item in os.listdir(pred_path)]):
+    if any([item.startswith(f"{item_name.split('.')[0]}_point{point_index}_cropped") for item in os.listdir(pred_path)]):
         return True
     return False        
 
 # Function to load the prediction
 def load_prediction(pred_path, item_name, point_index):
-    item_png_name = item_name.split('.')[0] + f"_point{point_index}_cropped.png"
+    for file in os.listdir(pred_path):
+        if file.startswith(item_name.split('.')[0] + f"_point{point_index}_cropped"):
+            item_png_name = file
+            break
+    print(f"Loading prediction for {item_png_name}...")
+    match = re.search(r'_w(\d+)_h(\d+)', item_png_name)
+    if match:
+        width, height = int(match.group(1)), int(match.group(2))
+    else:
+        width, height = SegDataset.WIDTH, SegDataset.HEIGHT
+    
     pred_path = os.path.join(pred_path, item_png_name)
     pred = cv2.imread(pred_path, cv2.IMREAD_GRAYSCALE)
-    pred = cv2.resize(pred, (IntimaDataset.WIDTH, IntimaDataset.HEIGHT), interpolation = cv2.INTER_AREA)
+    pred = cv2.resize(pred, (width, height), interpolation = cv2.INTER_AREA)
     pred = pred / 255
     pred = pred.astype(np.uint8)
     return pred, item_png_name
-
-# Function to get the intimal area
-def get_intimal_area(pred, row, feature_path, compartment_id, child_radius_threshold = 20, parent_area_threshold = 3000) -> tuple:
-    contour_img = pred.copy()
-    is_mask_complete = True
-    try:
-        contours, hierarchy = cv2.findContours(contour_img, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
-        if len(contours) > 0:
-            hierarchy = hierarchy[0]
-            areas = np.array([cv2.contourArea(cntr) for cntr in contours])
-            threshold_area = np.pi * (child_radius_threshold ** 2)
-
-            largest_area = np.max(areas)
-            largest_idx = np.argmax(areas)
-            inner_areas = np.array([area for area, hier in zip(areas, hierarchy) if hier[-1] == largest_idx and area > threshold_area]) 
-            if len(inner_areas) > 0:
-                luminal_area = np.max(inner_areas)
-                intimal_area = largest_area - luminal_area
-                return intimal_area, luminal_area, is_mask_complete
-            else:
-                intimal_area = sum([area for area, hier in zip(areas, hierarchy) if hier[-1] == -1 and area > parent_area_threshold])
-                luminal_area = get_luminal_area_from_feature_file(row, feature_path, compartment_id)
-                is_mask_complete = False
-                return intimal_area, luminal_area, is_mask_complete
-        else:
-            
-            is_mask_complete = False
-            luminal_area = get_luminal_area_from_feature_file(row, feature_path, compartment_id)
-            return None, luminal_area, is_mask_complete
-    except Exception as e:
-        print(f"Error: {e}")
 
 # Function to calculate the thickness
 def calc_thickness(img):

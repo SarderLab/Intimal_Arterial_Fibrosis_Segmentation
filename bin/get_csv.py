@@ -1,4 +1,5 @@
 import girder_client
+import pandas as pd
 
 
 from bin.utils import create_dir
@@ -20,12 +21,13 @@ def check_annotation(gc, item_id: str, item_name: str, annotation_reqs: list[str
     
     try:
         response = gc.get(annotations_url, parameters={'itemId': item_id})
-        annotations = [annotation['annotation']['name'].strip() for annotation in response]
+        annotations = [annotation['annotation']['name'] for annotation in response]
+        print(f"Item {item_name} has annotations: {annotations}")
         for annotation_req in annotation_reqs:
             if annotation_req not in annotations:
                 print(f"Item {item_name} does not have required annotation: {annotation_req}")
             
-        return all([annotation_req in annotations for annotation_req in annotation_reqs])
+        return any([annotation_req in annotations for annotation_req in annotation_reqs])
     
     except Exception as e:
         print(f'Error retrieving annotations for item {item_id}: {e}')
@@ -58,11 +60,10 @@ def process_folder_annotations(gc, folder_id: str, annotation_reqs: list[str]):
         print(f"Found {len(data)} items with annotation {annotation_reqs} in folder {folder_id}")
 
         df = pd.DataFrame(data, columns=['Item Name', 'Item ID'])
-        
-        create_dir('public')
-        folder_path = f'public/{folder_name}.csv'
-        df.to_csv(folder_path, index=False)
-        return folder_name, folder_path
+
+        file_path = f'public/{folder_name}.csv'
+        df.to_csv(file_path, index=False)
+        return folder_name, file_path
 
     except Exception as e:
         print(f'Error processing folder {folder_id}: {e}')

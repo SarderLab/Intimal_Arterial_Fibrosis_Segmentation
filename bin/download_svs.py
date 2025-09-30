@@ -3,7 +3,7 @@ import csv
 import girder_client
 
 # Function to download SVS files from given CSV file
-def download_svs_files(gc, csv_path: str, folder_name: str, wsi_dir: str):
+def download_svs_files(gc, csv_path: str, wsi_dir: str):
     """
     Download SVS files based on the provided CSV file.
     Parameters:
@@ -15,9 +15,6 @@ def download_svs_files(gc, csv_path: str, folder_name: str, wsi_dir: str):
     - count: Number of SVS files downloaded
     """
     
-    wsi_dir_path = os.path.join(wsi_dir, folder_name)
-    os.makedirs(wsi_dir_path, exist_ok=True)
-    
     count = 0
     with open(csv_path, newline='') as csvfile:
         reader = csv.DictReader(csvfile)
@@ -25,7 +22,7 @@ def download_svs_files(gc, csv_path: str, folder_name: str, wsi_dir: str):
             item_name = row['Item Name'].strip()
             item_id = row['Item ID'].strip()
 
-            svs_file_path = os.path.join(wsi_dir_path, item_name)
+            svs_file_path = os.path.join(wsi_dir, item_name)
             if os.path.exists(svs_file_path):
                 count += 1
                 print(f"SVS file already exists: {svs_file_path}")
@@ -52,7 +49,7 @@ def download_svs_files(gc, csv_path: str, folder_name: str, wsi_dir: str):
                 print(f"HTTP error occurred while processing item {item_id}: {e}")
             except Exception as e:
                 print(f"Error occurred while processing item {item_id}: {e}")
-    return count, wsi_dir_path
+    return count, wsi_dir
 
 # Function to delete the downloaded SVS files
 def delete_svs_files(wsi_dir: str):

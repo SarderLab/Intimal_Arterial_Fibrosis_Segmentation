@@ -8,10 +8,11 @@ import torch.nn.functional as F
 import warnings
 warnings.filterwarnings("ignore")
 
-from bin.utils import load_checkpoint_from_uid, get_pred, create_dir, generate_overlays
+from bin.utils import load_checkpoint_from_uid, get_pred, create_dir, generate_overlays, load_checkpoint
 from resources.Models import UNETWithAttention
-from resources.Dataset import IntimaDataset
+from resources.Dataset import SegDataset
 from tqdm.notebook import tqdm
+import re
 
 
 # Function to get the device
@@ -23,13 +24,13 @@ def get_model(device, learning_rate, checkpoint_params, method='basic'):
     model = UNETWithAttention(1).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
 
-    model_name = f"{model._get_name()}{checkpoint_params['uid']}"
-    for checkpoint in os.listdir(os.path.join(checkpoint_params['path'], model_name)):
-        if str(checkpoint_params['val']) in checkpoint:
+    for checkpoint in os.listdir(checkpoint_params['path']):
+        if checkpoint_params['val'] in checkpoint:
             checkpoint_params['epoch'] = int(checkpoint.split('_')[-1].split('.')[0])
             break
-        
-    model, optimizer, metrics = load_checkpoint_from_uid(model, optimizer, checkpoint_params['uid'], checkpoint_params['epoch'], checkpoint_params['val'], checkpoint_params['path'])
+
+    model, optimizer, metrics = load_checkpoint(model, optimizer, checkpoint_params)
+    print("Loaded metrics:", metrics)
     return model, optimizer
 
 # Function to evaluate a certain dataset of images and masks
@@ -40,7 +41,7 @@ def evaluate(dataset_path, checkpoint_params, save_flag=True, method='basic'):
     model, optim = get_model(device, 1e-4, checkpoint_params, method)
     model.eval()
 
-    dataset = IntimaDataset(os.path.join(dataset_path, 'images'))
+    dataset = SegDataset(os.path.join(dataset_path, 'images'))
     print(f"Evaluation dataset {dataset.uid} loaded with {len(dataset)} images")
 
     loop = tqdm(dataset, desc=f"Evaluating Images", unit='image')
@@ -58,9 +59,9 @@ def evaluate(dataset_path, checkpoint_params, save_flag=True, method='basic'):
     
     print(f"Time taken to evaluate {eval_count} images: {np.mean(time_taken):0.4f} seconds")
     if save_flag:
-        dataset_name = f"test_{dataset.uid}"
-        print(f"Predictions saved at {save_path}")
-        generate_overlays(dataset_path, dataset_name)
+        generate_overlays(dataset_path)
+        return save_path
+    return None
 
 # Function to save the prediction as image
 def save_prediction(logit, name, save_path):
@@ -69,8 +70,15 @@ def save_prediction(logit, name, save_path):
     logit = logit.astype(np.uint8)
     logit = logit.reshape(logit.shape[2], logit.shape[3])
 
+    # Extract width and height from the filename
+    match = re.search(r'_w(\d+)_h(\d+)', name)
+    if match:
+        width = int(match.group(1))
+        height = int(match.group(2))
+
     create_dir(save_path)
     try:
+        logit = cv2.resize(logit, (width, height), interpolation=cv2.INTER_NEAREST)
         cv2.imwrite(os.path.join(save_path, name), logit)
         return save_path
     

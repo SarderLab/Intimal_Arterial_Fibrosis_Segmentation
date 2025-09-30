@@ -8,6 +8,7 @@ public/
 run.txt
 notebooks/
 notebooks/*.ipynb
+test.py
 
 # Ignore Python bytecode files
 *.pyc

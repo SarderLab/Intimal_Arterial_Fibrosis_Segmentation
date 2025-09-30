@@ -4,6 +4,7 @@ import torch
 import shutil
 import numpy as np
 import matplotlib.pyplot as plt
+import pandas as pd
 
 from skimage import filters
 from resources.Dataset import SegTrainDataset
@@ -40,14 +41,12 @@ def save_checkpoint(epoch, model, optim, val=None, metrics = None, checkpoint_pa
     else:
         print(f"Saved model at {file_path} at {epoch}.")
 
-def load_checkpoint(model, optimizer, epoch, val=None, checkpoint_path='checkpoints/'):
-    file_path = checkpoint_path + f"{model._get_name()}{model.uid}/"
-    file_path += f"best_model_by_{val}_{epoch}.pth" if val else f"model_at_{epoch}.pth"
+def load_checkpoint(model, optimizer, params):
+    file_path = params['path'] + f"model_by_{params['val']}_{params['epoch']}.pth" if params['val'] else params['path'] + f"model_at_{params['epoch']}.pth"
     checkpoint = torch.load(file_path)
     model.load_state_dict(checkpoint['model_state_dict'])
     optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
     print(f"Model loaded from {file_path}")
-    epoch = checkpoint['epoch']
     if checkpoint['metrics']:
         metrics = checkpoint['metrics']
         return model, optimizer, metrics
@@ -294,26 +293,26 @@ def print_args(args):
     for arg in vars(args):
         print(f"{arg}: {getattr(args, arg)}")
 
-def generate_overlays(path, dataset_name):
+def generate_overlays(path):
     create_dir(os.path.join(path, 'overlays'))
-    if len(os.listdir(os.path.join(path, 'images'))) != len(os.listdir(os.path.join(path, 'predictions', dataset_name))):
+    if len(os.listdir(os.path.join(path, 'images'))) != len(os.listdir(os.path.join(path, 'predictions'))):
         print("Images and predictions count mismatch. Skipping overlay generation...")
         return
     
-    create_dir(os.path.join(path, 'overlays', dataset_name))
+    create_dir(os.path.join(path, 'overlays'))
     image_list = os.listdir(os.path.join(path, 'images'))
     try:
         for file in image_list:
             image = cv2.imread(os.path.join(path, 'images', file), cv2.IMREAD_COLOR)
-            pred = cv2.imread(os.path.join(path, 'predictions', dataset_name, file), cv2.IMREAD_GRAYSCALE)
+            pred = cv2.imread(os.path.join(path, 'predictions', file), cv2.IMREAD_GRAYSCALE)
             if image.shape[:2] != pred.shape[:2]:
                 # If the shapes do not match, skip this file
                 print(f"Image and prediction shape mismatch for {file}. Skipping...")
                 continue
 
             overlay = create_overlay(image, pred)
-            cv2.imwrite(os.path.join(path, 'overlays', dataset_name, file), overlay)
-        print(f"Overlays generated at {os.path.join(path, 'overlays', dataset_name)}")
+            cv2.imwrite(os.path.join(path, 'overlays', file), overlay)
+        print(f"Overlays generated at {os.path.join(path, 'overlays')}")
 
     except Exception as e:
         print(f"Error generating overlays: {e}")
@@ -339,3 +338,18 @@ def create_overlay(image, mask, alpha=0.5):
     # Overlay the red mask on the image
     overlay = cv2.addWeighted(image, 1 - alpha, red_mask, alpha, 0)
     return overlay
+
+def download_feature_files(gc, folder_id, save_path, csv_path):
+    df = pd.read_csv(csv_path)
+    item_names = df['Item Name'].str.strip().tolist()
+    items = gc.listItem(folder_id)
+
+    for item in items:
+        item_name = item['name'].strip()
+        if item_name in item_names:
+            files = gc.listFile(item['_id'])
+            for file in files:
+                if file['name'].startswith('arteriesarterioles') and file['name'].endswith('.xlsx'):
+                    create_dir(os.path.join(save_path, item_name))
+                    file_path = os.path.join(save_path, item_name, file['name'])
+                    gc.downloadFile(file['_id'], file_path)
