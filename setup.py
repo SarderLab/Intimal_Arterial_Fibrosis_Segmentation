@@ -14,7 +14,6 @@ Please run:
     sys.exit(1)
 
 
-
 setup(
     name='Intimal_Arterial_Fibrosis_Segmentation',
     use_scm_version={'local_scheme': 'no-local-version',
@@ -45,6 +44,7 @@ setup(
         'torchvision',
         'scipy',
         'zarr==2.18.2',
+        'numcodecs==0.11.0',
         # cli
         'ctk-cli',
     ],

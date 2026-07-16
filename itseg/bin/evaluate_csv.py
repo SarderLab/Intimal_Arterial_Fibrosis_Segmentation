@@ -4,7 +4,7 @@ import pandas as pd
 import numpy as np
 import cv2
 import skimage.morphology as skm
-from itseg.config import ARTERIES_FEATURE_FILE, PREDICTIONS_FOLDER_NAME, RESULT_XLSX_FILENAME, INTIMA_XLSX_COLNAMES
+from itseg.config import ARTERIES_FEATURE_FILE, PREDICTIONS_FOLDER_NAME, RESULT_XLSX_FILENAME, INTIMA_XLSX_COLNAMES, PREDICTION_CONFIDENCE_FILENAME
 from sklearn.metrics import DistanceMetric
 from resources.Dataset import IntimaDataset
 from girder_client import GirderClient
@@ -30,6 +30,7 @@ def evaluateCSV(gc: GirderClient, item_id: str,csv_path: str, svs_file_path:str 
     item_name = os.path.basename(svs_file_path)
     base_name = os.path.splitext(item_name)[0]
     arteries_feature_file_path = os.path.join(dataset_path, ARTERIES_FEATURE_FILE)
+    confidence_scores = load_confidence_scores(pred_path)
     try:
         with open(csv_path, 'r') as csvfile:
             reader = csv.reader(csvfile)
@@ -45,7 +46,8 @@ def evaluateCSV(gc: GirderClient, item_id: str,csv_path: str, svs_file_path:str 
                     luminal_radius = get_luminal_radius(luminal_area)
                     stenosis_ratio = get_stenosis_area(intimal_area, luminal_area)
                     row.append(stenosis_ratio)
-                    logs.append([idx, item_name, cropped_item_name, int(row[1]), x1, y1, x2, y2, compartment_id, luminal_area, luminal_radius, intimal_area if intimal_area else "N/A", mean_thickness, (luminal_radius + mean_thickness), is_mask_complete, stenosis_ratio])
+                    confidence = confidence_scores.get(cropped_item_name, "N/A")
+                    logs.append([idx, item_name, cropped_item_name, int(row[1]), x1, y1, x2, y2, compartment_id, luminal_area, luminal_radius, intimal_area if intimal_area else "N/A", mean_thickness, (luminal_radius + mean_thickness), is_mask_complete, stenosis_ratio, confidence])
                 
         log_df = pd.DataFrame(logs, columns=INTIMA_XLSX_COLNAMES)
         save_path = os.path.join(dataset_path, RESULT_XLSX_FILENAME)
@@ -54,6 +56,18 @@ def evaluateCSV(gc: GirderClient, item_id: str,csv_path: str, svs_file_path:str 
     except Exception as e:
         raise e
         
+# Function to load per-image model confidence scores written during inference
+# (mean predicted probability inside the segmented region, computed before the
+# probability map was discarded by binarization).
+def load_confidence_scores(pred_path):
+    confidence_path = os.path.join(pred_path, PREDICTION_CONFIDENCE_FILENAME)
+    if not os.path.exists(confidence_path):
+        return {}
+    with open(confidence_path, 'r') as f:
+        reader = csv.reader(f)
+        next(reader)
+        return {name: float(confidence) for name, confidence in reader}
+
 # Function to get the stenosis area
 def get_stenosis_area(intimal_area, luminal_area):
     if intimal_area is not None and luminal_area is not None and (intimal_area + luminal_area) > 0:
@@ -109,13 +123,13 @@ def get_closest_compartment_id(distance_fn, df, xmin, ymin, xmax, ymax):
 
 # Function to check if the prediction exists
 def if_prediction_exists(pred_path, basename, point_index):
-    if os.path.exists(os.path.join(pred_path, basename + f"_point{point_index}_cropped.png")) or any([basename in item for item in os.listdir(pred_path)]):
+    if os.path.exists(os.path.join(pred_path, basename + f"_point{point_index}_cropped.webp")) or any([basename in item for item in os.listdir(pred_path)]):
         return True
     return False        
 
 # Function to load the prediction
 def load_prediction(pred_path, basename, point_index):
-    item_png_name = basename + f"_point{point_index}_cropped.png"
+    item_png_name = basename + f"_point{point_index}_cropped.webp"
     pred_path = os.path.join(pred_path, item_png_name)
     pred = cv2.imread(pred_path, cv2.IMREAD_GRAYSCALE)
     pred = cv2.resize(pred, (IntimaDataset.WIDTH, IntimaDataset.HEIGHT), interpolation = cv2.INTER_AREA)

@@ -53,14 +53,12 @@ def load_checkpoint(model, optimizer, epoch, val=None, dirt='checkpoints/'):
         return model, optimizer
     
 def load_checkpoint_from_uid(model, optimizer, file_path, map_location = None):
-    checkpoint = torch.load(file_path,map_location=map_location)
+    checkpoint = torch.load(file_path,map_location=map_location, weights_only=False)
     model.load_state_dict(checkpoint['model_state_dict'])
     optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
     print(f"Model loaded from {file_path}")
-    if checkpoint['metrics']:
-        metrics = checkpoint['metrics']
-        return model, optimizer, metrics
-    return model, optimizer, None
+    metrics = checkpoint.get('metrics', None)
+    return model, optimizer, metrics
 
 # Metrics saving, loading and plotting
 def load_metrics(model, epoch, val=None, dirt='checkpoints/'):
@@ -90,7 +88,7 @@ def plot_performance(td, vd, file_path, file_name):
         ax[idx, 1].set_ylabel(key.title())
         ax[idx, 1].legend()
     
-    plt.savefig(os.path.join(file_path,(file_name + '.png')))
+    plt.savefig(os.path.join(file_path,(file_name + '.webp')))
     plt.tight_layout()
     plt.show()
     

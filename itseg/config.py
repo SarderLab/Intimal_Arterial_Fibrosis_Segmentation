@@ -8,9 +8,11 @@ BBOX_INFO_FILE = 'box_coordinates.csv'
 COLLECTION_NAME = 'IntemaSegmenation'
 OP_FOLDER_NAME = 'outputs'
 PREDICTIONS_FOLDER_NAME = 'predictions'
+OVERLAYS_FOLDER_NAME = 'overlays'
 IMAGES_FOLDER_NAME = 'images'
 RESULT_XLSX_FILENAME = 'intimal_pipeline_results.xlsx'
-INTIMA_XLSX_COLNAMES = ['Sr No', 'Slide Name', 'Cropped Artery Name','Cropped Artery Index','Xmin','Ymin','Xmax','Ymax','CompartmentID', 'Luminal Area(pix2)', 'Luminal Radius(pix)', 'Intimal Area(pix2)', 'Average Intimal Thickness(pix)', 'Outer Boundary Intimal Thickness(pix)', 'isMaskComplete', 'Stenosis Ratio(%)']
+PREDICTION_CONFIDENCE_FILENAME = 'prediction_confidence.csv'
+INTIMA_XLSX_COLNAMES = ['Sr No', 'Slide Name', 'Cropped Artery Name','Cropped Artery Index','Xmin','Ymin','Xmax','Ymax','CompartmentID', 'Luminal Area(pix2)', 'Luminal Radius(pix)', 'Intimal Area(pix2)', 'Average Intimal Thickness(pix)', 'Outer Boundary Intimal Thickness(pix)', 'isMaskComplete', 'Stenosis Ratio(%)', 'Prediction Confidence']
 
 JSON_ANNOTATION_TEMPLATE = {
         "elements": [],

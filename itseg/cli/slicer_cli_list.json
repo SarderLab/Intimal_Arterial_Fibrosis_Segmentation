@@ -1,5 +1,5 @@
 {
-    "IntemaSegmentation": {
-      "type"    : "python"
-    }
+  "IntemaSegmentation": {
+    "type": "python"
+  }
 }

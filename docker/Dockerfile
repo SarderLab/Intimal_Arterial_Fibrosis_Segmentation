@@ -1,0 +1,5 @@
+FROM samsam92/intimal_segmentation:test
+
+ARG DSA_USER=1001
+LABEL DSA_USER=1001
+USER $DSA_USER

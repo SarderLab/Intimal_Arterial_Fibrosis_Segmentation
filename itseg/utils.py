@@ -1,7 +1,7 @@
 import os
 import copy
 import json
-from .config import DEFAULT_DOCKER_TMP_PATH, TMPDIR_ENV_NAME, COLLECTION_NAME,OP_FOLDER_NAME,JSON_ANNOTATION_TEMPLATE, PREDICTIONS_FOLDER_NAME, IMAGES_FOLDER_NAME
+from .config import DEFAULT_DOCKER_TMP_PATH, OVERLAYS_FOLDER_NAME, TMPDIR_ENV_NAME, COLLECTION_NAME,OP_FOLDER_NAME,JSON_ANNOTATION_TEMPLATE, PREDICTIONS_FOLDER_NAME, IMAGES_FOLDER_NAME
 from girder_client import GirderClient
 
 def get_local_file_path():
@@ -153,7 +153,7 @@ def generateAnnotationJSON(girder_items:list,box_coords_dict:dict) -> dict:
     
         
 
-def uploadIntemaAnnotations(gc:GirderClient,item_id:str,dataset_path:str,box_coords_dict:dict) -> None:
+def uploadIntemaAnnotations(gc:GirderClient,item_id:str,dataset_path:str,box_coords_dict:dict, upload_folder:str = "overlays") -> None:
     """This function uploads a copy of the output masks under the files section of the Image, an annotation layer under the annotations section and also uploads a copy 
     of the large-image style png file that is being referenced by the annotation layer. 
 
@@ -167,20 +167,24 @@ def uploadIntemaAnnotations(gc:GirderClient,item_id:str,dataset_path:str,box_coo
     if not dataset_path:
         raise ValueError("Please pass the info file containing the crop image information")
     
-    pred_path = os.path.join(dataset_path,PREDICTIONS_FOLDER_NAME)
-    images = [item for item in os.listdir(pred_path) if item.endswith('.png')]
+    folder_name = OVERLAYS_FOLDER_NAME if upload_folder == 'overlays' else PREDICTIONS_FOLDER_NAME
+    folder_path = os.path.join(dataset_path, folder_name)
+    images = [item for item in os.listdir(folder_path) if item.endswith('.webp')]
     
     cropped_img_path = os.path.join(dataset_path, IMAGES_FOLDER_NAME)
-    cropped_images = [item for item in os.listdir(cropped_img_path) if item.endswith('.png')]
+    cropped_images = [item for item in os.listdir(cropped_img_path) if item.endswith('.webp')]
     
     girder_items = []
 
     for idx, image in enumerate(cropped_images):
         image_path = f"{cropped_img_path}/{image}"
-        uploadImages(gc,item_id,file_path=image_path,filename=f"original_crop_{idx}")
+        print(f"Uploading {image_path} to Girder")
+        file_name = f"{image.split('_cropped')[0]}_cropped_image.webp"
+        print(f"Uploading {file_name} to Item")
+        uploadImages(gc,item_id,file_path=image_path,filename=file_name)
     
     for image in images:
-        image_path = f"{pred_path}/{image}"
+        image_path = f"{folder_path}/{image}"
         folderId = get_folderId(gc=gc)
         #Upload a copy of these to the files section for other dependent plugins. 
         # gc.uploadFileToItem(itemId=item_id, filepath=image_path)
@@ -196,8 +200,8 @@ def uploadIntemaAnnotations(gc:GirderClient,item_id:str,dataset_path:str,box_coo
         except Exception as e:
             print(e)
     
-    json_data = generateAnnotationJSON(girder_items,box_coords_dict)
-    gc.post(path='annotation',parameters={"itemId":item_id}, data=json.dumps(json_data))
+    # json_data = generateAnnotationJSON(girder_items,box_coords_dict)
+    # gc.post(path='annotation',parameters={"itemId":item_id}, data=json.dumps(json_data))
 
 
 def uploadImages(gc: GirderClient, item_id:str, file_path:str,filename=None) -> None:
