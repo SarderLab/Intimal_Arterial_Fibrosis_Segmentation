@@ -95,7 +95,7 @@ def evaluate(gc,item_id, dataset_path, model_file_path, box_coords_dict, save_fl
         if overlay_files:
             upload_folder = 'overlays'
         uploadIntemaAnnotations(
-            gc=gc,
+            client=gc,
             item_id=item_id,
             dataset_path=dataset_path,
             box_coords_dict=box_coords_dict,

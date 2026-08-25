@@ -8,17 +8,16 @@ import skimage.morphology as skm
 from itseg.config import ARTERIES_FEATURE_FILE, PREDICTIONS_FOLDER_NAME, RESULT_XLSX_FILENAME, INTIMA_XLSX_COLNAMES, PREDICTION_CONFIDENCE_FILENAME
 from sklearn.metrics import DistanceMetric
 from resources.Dataset import IntimaDataset
-from girder_client import GirderClient
 
 logger = logging.getLogger(__name__)
 
 
 # Function to evaluate the predictions and generate the results csv
-def evaluateCSV(gc: GirderClient, item_id: str,csv_path: str, svs_file_path:str , dataset_path: str) -> None:
+def evaluateCSV(client, item_id: str,csv_path: str, svs_file_path:str , dataset_path: str) -> None:
     """This function is used to generate the results of the Intimal Segmentation with the calculated results based on arteries_Features.xlsx
 
     Args:
-        gc (GirderClient): A girder client object to interact with the Girder API
+        client: storage_client.StorageClient
         item_id (str): The itemId of the svs image we are working with
         csv_path (str): The csv file which contains details about the Original Image Dimensions(BBox values)
         svs_file_path (str): The local path to a copy of the svs image 
@@ -69,7 +68,7 @@ def evaluateCSV(gc: GirderClient, item_id: str,csv_path: str, svs_file_path:str 
         save_path = os.path.join(dataset_path, RESULT_XLSX_FILENAME)
         log_df.to_excel(save_path, index=False)
         logger.info(f"Wrote {len(logs)} result rows to '{save_path}' for '{item_name}'")
-        gc.uploadFileToItem(itemId=item_id, filepath=save_path)
+        client.upload_result_file(item_id, os.path.basename(save_path), save_path)
         logger.info(f"Uploaded results spreadsheet '{RESULT_XLSX_FILENAME}' to item {item_id}")
     except Exception as e:
         logger.error(f"Failed to evaluate results for '{item_name}' (item {item_id}): {e}", exc_info=True)

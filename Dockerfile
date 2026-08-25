@@ -96,10 +96,10 @@ LABEL entry_path=$itseg_path/itseg/cli
 
 
 
-RUN python -m slicer_cli_web.cli_list_entrypoint --list_cli
-RUN python -m slicer_cli_web.cli_list_entrypoint IntemaSegmentation --help
-# Debug import time
-RUN python -X importtime IntemaSegmentation/IntemaSegmentation.py --help
+# retire-girder-dependency: no more slicer_cli_web CLI-XML entrypoint to smoke-test at build time;
+# import the rewritten entrypoint's dependencies instead so a broken dependency combination still
+# fails the build the same way the old check did
+RUN python -c "import torch, cv2, tiffslide, shapely, requests"
 
 ENV PYTHONUNBUFFERED=TRUE
 

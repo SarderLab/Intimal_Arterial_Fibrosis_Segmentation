@@ -156,35 +156,37 @@ def generateAnnotationJSON(girder_items:list,box_coords_dict:dict) -> dict:
     
         
 
-def uploadIntemaAnnotations(gc:GirderClient,item_id:str,dataset_path:str,box_coords_dict:dict, upload_folder:str = "overlays") -> None:
-    """This function uploads a copy of the output masks under the files section of the Image, an annotation layer under the annotations section and also uploads a copy 
-    of the large-image style png file that is being referenced by the annotation layer. 
+def uploadIntemaAnnotations(client,item_id:str,dataset_path:str,box_coords_dict:dict, upload_folder:str = "overlays") -> None:
+    """Uploads a copy of the cropped source images and the prediction/overlay images as result files.
+
+    retire-girder-dependency: dropped the "upload a second copy to a folder, convert it to a
+    large-image tile item, so DSA's annotation viewer can render it" dance. That existed purely to
+    support the final annotation-layer POST below it — which was already commented out (dead) in
+    the source this was rewritten from. Nothing currently reachable used its output; the plain
+    result-file upload preserves everything that was actually live.
 
     Args:
-        gc (GirderClient): The girder client object to interact with the Girder API
-        item_id (str): The itemID of the svs image on Girder
-        dataset_path (str): The basepath for accessing the local result files. 
-        box_coords_dict (dict): A dict containing the original dimensions of all the resulting masks. 
-
+        client: storage_client.StorageClient
+        item_id (str): The item ID of the svs image
+        dataset_path (str): The basepath for accessing the local result files.
+        box_coords_dict (dict): A dict containing the original dimensions of all the resulting masks.
     """
     if not dataset_path:
         raise ValueError("Please pass the info file containing the crop image information")
-    
+
     folder_name = OVERLAYS_FOLDER_NAME if upload_folder == 'overlays' else PREDICTIONS_FOLDER_NAME
     folder_path = os.path.join(dataset_path, folder_name)
     available_images = {item for item in os.listdir(folder_path) if item.endswith('.webp')}
-    
+
     cropped_img_path = os.path.join(dataset_path, IMAGES_FOLDER_NAME)
     cropped_images = [item for item in os.listdir(cropped_img_path) if item.endswith('.webp')]
-    
-    girder_items = []
 
     logger.info(f"Uploading {len(cropped_images)} cropped source image(s) to item {item_id}")
     for idx, image in enumerate(cropped_images):
         image_path = f"{cropped_img_path}/{image}"
         file_name = f"{image.split('_cropped')[0]}_cropped_image.webp"
-        logger.info(f"[{idx + 1}/{len(cropped_images)}] Uploading '{image_path}' to Girder as '{file_name}'")
-        uploadImages(gc,item_id,file_path=image_path,filename=file_name)
+        logger.info(f"[{idx + 1}/{len(cropped_images)}] Uploading '{image_path}' as '{file_name}'")
+        uploadImages(client,item_id,file_path=image_path,filename=file_name)
 
     logger.info(f"Uploading {folder_name} for {len(cropped_images)} cropped image(s) to item {item_id}")
     for image in cropped_images:
@@ -192,40 +194,15 @@ def uploadIntemaAnnotations(gc:GirderClient,item_id:str,dataset_path:str,box_coo
             logger.warning(f"Skipping predicted upload for '{image}': file not found in '{folder_name}' folder.")
             continue
         image_path = f"{folder_path}/{image}"
-        folderId = get_folderId(gc=gc)
-        #Upload a copy of these to the files section for other dependent plugins.
-        # gc.uploadFileToItem(itemId=item_id, filepath=image_path)
         predicted_file_name = f"{image.split('_cropped')[0]}_predicted_image.webp"
-        uploadImages(gc,item_id,file_path=image_path,filename=predicted_file_name)
-
-        #Upload another copy for generating annotation
-        try:
-            output = gc.uploadFileToFolder(folderId=folderId,filepath=image_path)
-            itemId = output.get('itemId')
-            # Drop any stale large-image tiles left over from a previous run of this
-            # pipeline on the same item, otherwise the tiles POST below fails with
-            # "Item already has largeImage set." and the new prediction never gets
-            # converted.
-            try:
-                gc.delete(f'/item/{itemId}/tiles')
-            except Exception:
-                pass
-            #Pngs are incompatible if used for annotations. This below function converts them to a large-image format to make them compatible.
-            gc.post(f'/item/{itemId}/tiles')
-            girder_items.append((image,itemId))
-            logger.info(f"Converted '{image}' (item {itemId}) to large-image tiles for annotation display")
-        except Exception as e:
-            logger.error(f"Failed to prepare annotation image '{image}' (item {itemId}): {e}")
-    
-    # json_data = generateAnnotationJSON(girder_items,box_coords_dict)
-    # gc.post(path='annotation',parameters={"itemId":item_id}, data=json.dumps(json_data))
+        uploadImages(client,item_id,file_path=image_path,filename=predicted_file_name)
 
 
-def uploadImages(gc: GirderClient, item_id:str, file_path:str,filename=None) -> None:
+def uploadImages(client, item_id:str, file_path:str,filename=None) -> None:
     try:
-        if not gc or not item_id or not file_path:
-            raise Exception(f"Please pass the parameters for file upload - (gc, item_id, file_path)")
-        gc.uploadFileToItem(itemId=item_id, filepath=file_path, filename=filename)
+        if not client or not item_id or not file_path:
+            raise Exception(f"Please pass the parameters for file upload - (client, item_id, file_path)")
+        client.upload_result_file(item_id, filename or os.path.basename(file_path), file_path)
     except Exception as e:
         raise e
     

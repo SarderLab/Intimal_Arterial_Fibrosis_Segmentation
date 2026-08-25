@@ -29,8 +29,9 @@ setup(
     },
     include_package_data=True,
     install_requires=[
-        'girder-client',
-        'girder-slicer-cli-web',
+        # retire-girder-dependency: girder-client/girder-slicer-cli-web/ctk-cli dropped —
+        # I/O now goes through storage_client.py (StorageClient) against the first-party storage API
+        'requests',
         # scientific packages
         'matplotlib',
         'pandas',
@@ -46,8 +47,6 @@ setup(
         'scipy',
         'zarr==2.18.2',
         'numcodecs==0.11.0',
-        # cli
-        'ctk-cli',
     ],
     license='Apache Software License 2.0',
     keywords='Intimal Segmentation',

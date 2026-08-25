@@ -1,3 +1,7 @@
 #!/usr/bin/env bash
 
-python -m slicer_cli_web.cli_list_entrypoint "$@"
+# retire-girder-dependency: no more slicer_cli_web.cli_list_entrypoint (CLI-XML driven dispatch) —
+# the job dispatcher (kidease_app/api/services/{k8s,container}_dispatch.py) passes plain env vars
+# (ITEM_ID, STORAGE_API_URL, JOB_AUTH_TOKEN, MODEL_ID, ARTERY_CROPPING_MARGIN, REQUIRE_GPU) instead
+# of CLI flags, so this runs the entrypoint script directly.
+python IntemaSegmentation/IntemaSegmentation.py

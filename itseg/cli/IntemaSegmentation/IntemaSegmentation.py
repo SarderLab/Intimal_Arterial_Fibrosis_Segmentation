@@ -11,33 +11,26 @@ logging.basicConfig(
     stream=sys.stdout,
 )
 
-import girder_client
-
-from ctk_cli import CLIArgumentParser
-
 from shapely.geometry import Polygon
 from itseg.bin.download_files import check_and_download_files
-from bin.artery_cropping import get_annotation_id, get_annotation_elements, process_point_annotation_elements, process_annotation_elements, find_closest_artery_to_point, save_cropped_artery_image
+from bin.artery_cropping import get_annotation_elements_by_name, process_point_annotation_elements, process_annotation_elements, find_closest_artery_to_point, save_cropped_artery_image
 from bin.get_prediction import evaluate
 from bin.evaluate_csv import evaluateCSV
 from bin.utils import create_dir
-from itseg.utils import getItemId,get_local_file_path
+from itseg.storage_client import StorageClient
 from itseg.config import INTIMA_ANNOTATION_NAME, ARTERIES_ANNOTATION_NAME,BBOX_INFO_FILE,IMAGES_FOLDER_NAME
 
 
-def process_csv_and_generate_crops(gc: girder_client.GirderClient, svs_file_path: str, item_id: str, dataset_dir:str, annotation_name_intima:str, annotation_name_arteries:str, artery_margin, save_flag=True):
+def process_csv_and_generate_crops(annotations, svs_file_path: str, item_id: str, dataset_dir:str, annotation_name_intima:str, annotation_name_arteries:str, artery_margin, save_flag=True):
     box_coords = []
     box_coords_dict = {}
     item_name = os.path.basename(svs_file_path)
     try:
-        artery_polygons = []
-        annotation_id_arteries = get_annotation_id(gc, item_id, annotation_name_arteries)
-        elements_arteries = get_annotation_elements(gc, annotation_id_arteries)
+        elements_arteries = get_annotation_elements_by_name(annotations, annotation_name_arteries)
         labels_arteries = process_annotation_elements(elements_arteries)
-        artery_polygons.extend([Polygon(poly) for polys in labels_arteries.values() for poly in polys if len(poly) >= 4])
+        artery_polygons = [Polygon(poly) for polys in labels_arteries.values() for poly in polys if len(poly) >= 4]
 
-        annotation_id_intima = get_annotation_id(gc, item_id, annotation_name_intima)
-        elements_intima = get_annotation_elements(gc, annotation_id_intima)
+        elements_intima = get_annotation_elements_by_name(annotations, annotation_name_intima)
         points_intima = process_point_annotation_elements(elements_intima)
 
         for point_index, point in enumerate(points_intima):
@@ -71,25 +64,22 @@ def process_csv_and_generate_crops(gc: girder_client.GirderClient, svs_file_path
     return output_csv_path, box_coords_dict
 
 if __name__ == '__main__':
-    args = CLIArgumentParser().parse_args()
-    
-    ip_img_fid = args.file_id
-    artery_margin = int(args.artery_cropping_margin)
-    gc = None
-    if args.girderApiUrl and args.girderToken:
-        gc = girder_client.GirderClient(apiUrl=str(args.girderApiUrl))
-        gc.setToken(str(args.girderToken))
-    else:
-        raise ValueError("API URL and Token are required.")
+    item_id = os.environ['ITEM_ID']
+    storage_api_url = os.environ['STORAGE_API_URL']
+    job_auth_token = os.environ['JOB_AUTH_TOKEN']
+    model_id = os.environ['MODEL_ID']
+    artery_margin = int(os.environ.get('ARTERY_CROPPING_MARGIN', '30'))
+    require_gpu = os.environ.get('REQUIRE_GPU', 'True').lower() == 'true'
 
-    ip_img_itemId = getItemId(gc, file_id=ip_img_fid)
-    svs_file_path = check_and_download_files(item_id=ip_img_itemId, file_id=ip_img_fid, gc=gc)
-    dataset_dir = get_local_file_path()
-    
-    model_file_path = args.model_file
-    if not model_file_path:
-        raise ValueError("Model file cannot be empty")
+    client = StorageClient(storage_api_url, job_auth_token)
 
-    output_csv_path, box_coords_dict = process_csv_and_generate_crops(gc, svs_file_path=svs_file_path, item_id=ip_img_itemId, dataset_dir=dataset_dir, annotation_name_intima=INTIMA_ANNOTATION_NAME, annotation_name_arteries=ARTERIES_ANNOTATION_NAME, artery_margin=artery_margin)
-    pred_path = evaluate(gc, ip_img_itemId,  dataset_dir, model_file_path=model_file_path, box_coords_dict=box_coords_dict, require_gpu=bool(args.require_gpu))
-    evaluateCSV(gc, ip_img_itemId, output_csv_path, svs_file_path, dataset_dir)
+    annotations = client.get_annotations(item_id)
+    svs_file_path = check_and_download_files(item_id=item_id, client=client, annotations=annotations)
+    dataset_dir = os.path.dirname(svs_file_path)
+
+    model_file_path = os.path.join(dataset_dir, 'model.pth')
+    client.download_model(model_id, model_file_path)
+
+    output_csv_path, box_coords_dict = process_csv_and_generate_crops(annotations, svs_file_path=svs_file_path, item_id=item_id, dataset_dir=dataset_dir, annotation_name_intima=INTIMA_ANNOTATION_NAME, annotation_name_arteries=ARTERIES_ANNOTATION_NAME, artery_margin=artery_margin)
+    pred_path = evaluate(client, item_id, dataset_dir, model_file_path=model_file_path, box_coords_dict=box_coords_dict, require_gpu=require_gpu)
+    evaluateCSV(client, item_id, output_csv_path, svs_file_path, dataset_dir)
