@@ -35,6 +35,13 @@
       <longflag>artery_cropping_margin</longflag>
       <default>30</default>
     </integer>
+    <boolean>
+      <name>require_gpu</name>
+      <label>Require GPU</label>
+      <description>If enabled, the job fails immediately when no GPU is available instead of silently falling back to CPU (CPU inference is slower and can produce slightly different results).</description>
+      <longflag>require_gpu</longflag>
+      <default>false</default>
+    </boolean>
   </parameters>
   <parameters advanced="true">
     <label>API config</label>

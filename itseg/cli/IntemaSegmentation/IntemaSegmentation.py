@@ -1,8 +1,15 @@
 import os
 import csv
 import sys
+import logging
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="[%(asctime)s] %(levelname)s %(name)s: %(message)s",
+    stream=sys.stdout,
+)
 
 import girder_client
 
@@ -84,5 +91,5 @@ if __name__ == '__main__':
         raise ValueError("Model file cannot be empty")
 
     output_csv_path, box_coords_dict = process_csv_and_generate_crops(gc, svs_file_path=svs_file_path, item_id=ip_img_itemId, dataset_dir=dataset_dir, annotation_name_intima=INTIMA_ANNOTATION_NAME, annotation_name_arteries=ARTERIES_ANNOTATION_NAME, artery_margin=artery_margin)
-    pred_path = evaluate(gc, ip_img_itemId,  dataset_dir, model_file_path=model_file_path, box_coords_dict=box_coords_dict)
+    pred_path = evaluate(gc, ip_img_itemId,  dataset_dir, model_file_path=model_file_path, box_coords_dict=box_coords_dict, require_gpu=bool(args.require_gpu))
     evaluateCSV(gc, ip_img_itemId, output_csv_path, svs_file_path, dataset_dir)

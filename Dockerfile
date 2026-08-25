@@ -1,5 +1,5 @@
 
-FROM python:3.12-slim
+FROM pytorch/pytorch:2.4.0-cuda12.1-cudnn9-runtime
 LABEL maintainer="Suhas Katari Chaluva Kumar"
 
 LABEL com.nvidia.volumes.needed="nvidia_driver"
@@ -47,17 +47,41 @@ RUN pip install --no-cache-dir --upgrade pip setuptools && \
     # clean up \
     rm -rf /root/.cache/pip/* && \
     # Make duplicate files not take extra space in the docker image \
-    rdfind -minsize 32768 -makehardlinks true -makeresultsfile false /usr/local
+    rdfind -minsize 32768 -makehardlinks true -makeresultsfile false /opt/conda
 
 COPY . $itseg_path/
 WORKDIR $itseg_path
 
 # Install HistomicsTK and its dependencies
 RUN pip install --no-cache-dir virtualenv scikit-build && \
-    pip install --no-cache-dir . && \
+    # torch/torchvision are not (re)installed here: the pytorch/pytorch base image \
+    # already ships matching CUDA-enabled builds (torch 2.4.0 + torchvision 0.19.0, \
+    # cu121). Re-installing via pip would just re-download the same multi-GB wheels. \
+    # Install itseg's runtime dependencies first, with normal build isolation, \
+    # so packages like numcodecs (which needs its own Cython/py-cpuinfo build deps) \
+    # resolve their own build requirements correctly. \
+    pip install --no-cache-dir \
+        girder-client \
+        girder-slicer-cli-web \
+        matplotlib \
+        pandas \
+        openpyxl \
+        scikit-learn \
+        shapely \
+        opencv-python \
+        tiffslide==2.4.0 \
+        tifffile==2024.1.30 \
+        scikit-image \
+        scipy \
+        zarr==2.18.2 \
+        numcodecs==0.11.0 \
+        ctk-cli && \
+    # Now install itseg itself without isolation, using the scikit-build \
+    # already installed above, and without re-resolving deps installed above. \
+    pip install --no-cache-dir --no-build-isolation --no-deps . && \
     rm -rf /root/.cache/pip/* && \
     # Make duplicate files not take extra space in the docker image \
-    rdfind -minsize 32768 -makehardlinks true -makeresultsfile false /usr/local
+    rdfind -minsize 32768 -makehardlinks true -makeresultsfile false /opt/conda
 
 # Show what was installed
 RUN pip freeze

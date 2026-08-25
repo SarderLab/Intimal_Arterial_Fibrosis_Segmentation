@@ -12,7 +12,7 @@ OVERLAYS_FOLDER_NAME = 'overlays'
 IMAGES_FOLDER_NAME = 'images'
 RESULT_XLSX_FILENAME = 'intimal_pipeline_results.xlsx'
 PREDICTION_CONFIDENCE_FILENAME = 'prediction_confidence.csv'
-INTIMA_XLSX_COLNAMES = ['Sr No', 'Slide Name', 'Cropped Artery Name','Cropped Artery Index','Xmin','Ymin','Xmax','Ymax','CompartmentID', 'Luminal Area(pix2)', 'Luminal Radius(pix)', 'Intimal Area(pix2)', 'Average Intimal Thickness(pix)', 'Outer Boundary Intimal Thickness(pix)', 'isMaskComplete', 'Stenosis Ratio(%)', 'Prediction Confidence']
+INTIMA_XLSX_COLNAMES = ['Sr No', 'Slide Name', 'Cropped Artery Name','Cropped Artery Index','Xmin','Ymin','Xmax','Ymax','RawXmin','RawYmin','RawXmax','RawYmax','PredXmin','PredYmin','PredXmax','PredYmax','CompartmentID', 'Luminal Area(pix2)', 'Luminal Radius(pix)', 'Intimal Area(pix2)', 'Average Intimal Thickness(pix)', 'Outer Boundary Intimal Thickness(pix)', 'isMaskComplete', 'Stenosis Ratio(%)', 'Prediction Confidence', 'MaskStatus', 'CompartmentMatchDistance', 'Major Axis Length', 'Minor Axis Length']
 
 JSON_ANNOTATION_TEMPLATE = {
         "elements": [],

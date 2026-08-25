@@ -1,8 +1,11 @@
 import os
 import copy
 import json
+import logging
 from .config import DEFAULT_DOCKER_TMP_PATH, OVERLAYS_FOLDER_NAME, TMPDIR_ENV_NAME, COLLECTION_NAME,OP_FOLDER_NAME,JSON_ANNOTATION_TEMPLATE, PREDICTIONS_FOLDER_NAME, IMAGES_FOLDER_NAME
 from girder_client import GirderClient
+
+logger = logging.getLogger(__name__)
 
 def get_local_file_path():
     #Try to access mnt location (Specific to Docker dsa deployment at UF) #TODO
@@ -72,7 +75,7 @@ def getFiles(gc:GirderClient, itemId:str) -> list[dict]:
     try:
         if not itemId or not gc:
             raise ValueError("Please pass the ItemId and the girder client object")
-        response = gc.get(endpoint)
+        response = gc.get(endpoint, parameters={'limit': 0})  # limit=0 means unlimited in Girder
         return response
     except Exception as e:
         raise e
@@ -169,36 +172,50 @@ def uploadIntemaAnnotations(gc:GirderClient,item_id:str,dataset_path:str,box_coo
     
     folder_name = OVERLAYS_FOLDER_NAME if upload_folder == 'overlays' else PREDICTIONS_FOLDER_NAME
     folder_path = os.path.join(dataset_path, folder_name)
-    images = [item for item in os.listdir(folder_path) if item.endswith('.webp')]
+    available_images = {item for item in os.listdir(folder_path) if item.endswith('.webp')}
     
     cropped_img_path = os.path.join(dataset_path, IMAGES_FOLDER_NAME)
     cropped_images = [item for item in os.listdir(cropped_img_path) if item.endswith('.webp')]
     
     girder_items = []
 
+    logger.info(f"Uploading {len(cropped_images)} cropped source image(s) to item {item_id}")
     for idx, image in enumerate(cropped_images):
         image_path = f"{cropped_img_path}/{image}"
-        print(f"Uploading {image_path} to Girder")
         file_name = f"{image.split('_cropped')[0]}_cropped_image.webp"
-        print(f"Uploading {file_name} to Item")
+        logger.info(f"[{idx + 1}/{len(cropped_images)}] Uploading '{image_path}' to Girder as '{file_name}'")
         uploadImages(gc,item_id,file_path=image_path,filename=file_name)
-    
-    for image in images:
+
+    logger.info(f"Uploading {folder_name} for {len(cropped_images)} cropped image(s) to item {item_id}")
+    for image in cropped_images:
+        if image not in available_images:
+            logger.warning(f"Skipping predicted upload for '{image}': file not found in '{folder_name}' folder.")
+            continue
         image_path = f"{folder_path}/{image}"
         folderId = get_folderId(gc=gc)
-        #Upload a copy of these to the files section for other dependent plugins. 
+        #Upload a copy of these to the files section for other dependent plugins.
         # gc.uploadFileToItem(itemId=item_id, filepath=image_path)
-        uploadImages(gc,item_id,file_path=image_path)
+        predicted_file_name = f"{image.split('_cropped')[0]}_predicted_image.webp"
+        uploadImages(gc,item_id,file_path=image_path,filename=predicted_file_name)
 
         #Upload another copy for generating annotation
         try:
             output = gc.uploadFileToFolder(folderId=folderId,filepath=image_path)
             itemId = output.get('itemId')
-            #Pngs are incompatible if used for annotations. This below function converts them to a large-image format to make them compatible. 
+            # Drop any stale large-image tiles left over from a previous run of this
+            # pipeline on the same item, otherwise the tiles POST below fails with
+            # "Item already has largeImage set." and the new prediction never gets
+            # converted.
+            try:
+                gc.delete(f'/item/{itemId}/tiles')
+            except Exception:
+                pass
+            #Pngs are incompatible if used for annotations. This below function converts them to a large-image format to make them compatible.
             gc.post(f'/item/{itemId}/tiles')
             girder_items.append((image,itemId))
+            logger.info(f"Converted '{image}' (item {itemId}) to large-image tiles for annotation display")
         except Exception as e:
-            print(e)
+            logger.error(f"Failed to prepare annotation image '{image}' (item {itemId}): {e}")
     
     # json_data = generateAnnotationJSON(girder_items,box_coords_dict)
     # gc.post(path='annotation',parameters={"itemId":item_id}, data=json.dumps(json_data))

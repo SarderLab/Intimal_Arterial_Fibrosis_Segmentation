@@ -9,19 +9,19 @@ from torch.utils.data import Dataset
 class IntimaDataset(Dataset):
     WIDTH = 800
     HEIGHT = 800
-    
+
     def __init__(self, path, transforms=None) -> None:
         self.uid = uuid.uuid4().hex[:8]
         self.image_dir = path
         self.transforms = transforms
-        
+
         self.images = os.listdir(self.image_dir)
         self.pre_normalize = None
         self.totensor = T.ToTensor()
 
     def __len__(self):
         return len(self.images)
-    
+
     def __getitem__(self, index):
         image_name = self.images[index]
         image_path = os.path.join(self.image_dir, image_name)

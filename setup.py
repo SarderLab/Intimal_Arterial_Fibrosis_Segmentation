@@ -39,6 +39,7 @@ setup(
         'shapely',
         'opencv-python',
         'tiffslide==2.4.0',
+        'tifffile==2024.1.30',
         'torch',
         'scikit-image',
         'torchvision',
