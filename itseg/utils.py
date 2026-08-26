@@ -17,11 +17,16 @@ def get_local_file_path():
     filepath = ''
     if os.path.exists(DEFAULT_DOCKER_TMP_PATH):
         filepath = '{}/{}'.format(DEFAULT_DOCKER_TMP_PATH, os.listdir(DEFAULT_DOCKER_TMP_PATH)[0])
-    #DSA's tmp file location is specified with this env value. 
+    #DSA's tmp file location is specified with this env value.
     elif os.getenv(TMPDIR_ENV_NAME,None):
         filepath = os.getenv(TMPDIR_ENV_NAME)
     else:
-        raise Exception("Please set the temporary folder filepath ENV variable")
+        # retire-girder-dependency: real dispatch (container_dispatch.py's build_job_env()) never
+        # sets TMPDIR, and this container has no /mnt/girder_worker — found via a real containerized
+        # run, which raised here immediately. Every sibling pipeline's own entrypoint already
+        # defaults to '/tmp' the same way (os.getenv('TMPDIR', '/tmp')); this was the one place that
+        # instead raised.
+        filepath = '/tmp'
     return filepath
 
 def getItemId(gc, file_id: str) -> str:
