@@ -37,9 +37,8 @@ ENV itseg_path=/itseg
 RUN mkdir -p itseg_path
 
 RUN pip install --no-cache-dir --upgrade pip setuptools && \
-    # Install large_image memcached and sources extras \
-    # Install girder-client \
-    pip install --no-cache-dir girder-client && \
+    # retire-girder-dependency: girder-client dropped here too — this pipeline's own I/O was
+    # rewritten to storage_client.py (see setup.py), this leftover install was never removed.
     pip install --no-cache-dir scipy && \
     # Install some other dependencies here to save time in the histomicstk \
     # install step \
@@ -61,8 +60,6 @@ RUN pip install --no-cache-dir virtualenv scikit-build && \
     # so packages like numcodecs (which needs its own Cython/py-cpuinfo build deps) \
     # resolve their own build requirements correctly. \
     pip install --no-cache-dir \
-        girder-client \
-        girder-slicer-cli-web \
         matplotlib \
         pandas \
         openpyxl \
@@ -74,8 +71,7 @@ RUN pip install --no-cache-dir virtualenv scikit-build && \
         scikit-image \
         scipy \
         zarr==2.18.2 \
-        numcodecs==0.11.0 \
-        ctk-cli && \
+        numcodecs==0.11.0 && \
     # Now install itseg itself without isolation, using the scikit-build \
     # already installed above, and without re-resolving deps installed above. \
     pip install --no-cache-dir --no-build-isolation --no-deps . && \

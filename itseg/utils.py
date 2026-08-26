@@ -3,7 +3,12 @@ import copy
 import json
 import logging
 from .config import DEFAULT_DOCKER_TMP_PATH, OVERLAYS_FOLDER_NAME, TMPDIR_ENV_NAME, COLLECTION_NAME,OP_FOLDER_NAME,JSON_ANNOTATION_TEMPLATE, PREDICTIONS_FOLDER_NAME, IMAGES_FOLDER_NAME
-from girder_client import GirderClient
+# retire-girder-dependency: this module-level `from girder_client import GirderClient` broke the
+# live entrypoint (uploadIntemaAnnotations/uploadImages below, actually called from
+# bin/get_prediction.py) even though GirderClient itself is only used as a type hint on four
+# already-dead, unreferenced helpers (getItemId/get_file_name/getFiles/get_folderId, per Task 6.1's
+# original rewrite notes). Dropped the import and those hints rather than the dead functions
+# themselves, matching how dead code was left in place elsewhere in this migration.
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +24,7 @@ def get_local_file_path():
         raise Exception("Please set the temporary folder filepath ENV variable")
     return filepath
 
-def getItemId(gc:GirderClient, file_id: str) -> str:
+def getItemId(gc, file_id: str) -> str:
     """This function is used to get the corresponding itemId for a fileId on Girder.
 
     Args:
@@ -41,7 +46,7 @@ def getItemId(gc:GirderClient, file_id: str) -> str:
     except Exception as e:
         raise e
     
-def get_file_name(gc:GirderClient,fileid:str) -> str:
+def get_file_name(gc,fileid:str) -> str:
     """This function is used to return the filename for a given fileid
 
     Args:
@@ -61,7 +66,7 @@ def get_file_name(gc:GirderClient,fileid:str) -> str:
     except Exception as e:
         raise e
 
-def getFiles(gc:GirderClient, itemId:str) -> list[dict]:
+def getFiles(gc, itemId:str) -> list[dict]:
     """This function returns all the files that are present in the files section of an item on Girder.
 
     Args:
@@ -80,7 +85,7 @@ def getFiles(gc:GirderClient, itemId:str) -> list[dict]:
     except Exception as e:
         raise e
 
-def get_folderId(gc: GirderClient, collectionName: str = None) -> str:
+def get_folderId(gc, collectionName: str = None) -> str:
     """This function retrieves the folderId where the output pngs will be stored so they can be added and referenced from the annotation file. 
     By default, it looks for a collection with Name IntemaSegmentation. If it doesn't find that collection, it creates it. 
     After this, it checks inside this collection, for a folder output. It creates it if absent and returns the folderId
