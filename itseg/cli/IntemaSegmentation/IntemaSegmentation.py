@@ -77,8 +77,12 @@ if __name__ == '__main__':
     svs_file_path = check_and_download_files(item_id=item_id, client=client, annotations=annotations)
     dataset_dir = os.path.dirname(svs_file_path)
 
-    model_file_path = os.path.join(dataset_dir, 'model.pth')
-    client.download_model(model_id, model_file_path)
+    model_dir = os.path.join(dataset_dir, 'model')
+    client.download_model_dir(model_id, model_dir)
+    model_files = os.listdir(model_dir)
+    if len(model_files) != 1:
+        raise RuntimeError(f'Expected exactly one file in model {model_id}, found: {model_files}')
+    model_file_path = os.path.join(model_dir, model_files[0])
 
     output_csv_path, box_coords_dict = process_csv_and_generate_crops(annotations, svs_file_path=svs_file_path, item_id=item_id, dataset_dir=dataset_dir, annotation_name_intima=INTIMA_ANNOTATION_NAME, annotation_name_arteries=ARTERIES_ANNOTATION_NAME, artery_margin=artery_margin)
     pred_path = evaluate(client, item_id, dataset_dir, model_file_path=model_file_path, box_coords_dict=box_coords_dict, require_gpu=require_gpu)
